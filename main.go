@@ -1071,6 +1071,61 @@ func renderEntityInfo(hdc win.HDC, tPen uintptr, gPen uintptr, oPen uintptr, hPe
 	}
 }
 
+   func drawSnakeRGBBorder(hdc win.HDC, left, top, right, bottom int32) {
+	w := float64(right - left)
+	h := float64(bottom - top)
+	if w <= 4 || h <= 4 {
+		return
+	}
+
+	perimeter := 2 * (w + h)
+	step := 6.0
+	trailHueSpan := 140.0
+
+	pointAt := func(d float64) (int32, int32) {
+		d = math.Mod(d, perimeter)
+		if d < 0 {
+			d += perimeter
+		}
+		switch {
+		case d < h:
+			return left, top + int32(d)
+		case d < h+w:
+			return left + int32(d-h), bottom
+		case d < 2*h+w:
+			return right, bottom - int32(d-(h+w))
+		default:
+			return right - int32(d-(2*h+w)), top
+		}
+	}
+
+	headOffset := math.Mod(currentHue*(perimeter/360.0), perimeter)
+
+	for d := 0.0; d < perimeter; d += step {
+		nextD := d + step
+		if nextD > perimeter {
+			nextD = perimeter
+		}
+
+		x1, y1 := pointAt(d)
+		x2, y2 := pointAt(nextD)
+
+		rel := math.Mod(headOffset-d+perimeter, perimeter)
+		hue := math.Mod(360.0-(rel/perimeter)*trailHueSpan+currentHue, 360.0)
+		r, g, b := hsvToRGB(hue, 1.0, 1.0)
+		colorRef := uintptr(r) | (uintptr(g) << 8) | (uintptr(b) << 16)
+
+		pen, _, _ := createPen.Call(win.PS_SOLID, 2, colorRef)
+		if pen != 0 {
+			prevPen, _, _ := selectObject.Call(uintptr(hdc), pen)
+			win.MoveToEx(hdc, x1, y1, nil)
+			win.LineTo(hdc, x2, y2)
+			selectObject.Call(uintptr(hdc), prevPen)
+			deleteObject.Call(pen)
+		}
+	}
+}
+
 func drawInGameMenu(hdc win.HDC) {
 	if !menuOpen {
 		return
@@ -1080,17 +1135,23 @@ func drawInGameMenu(hdc win.HDC) {
 	setBkMode.Call(uintptr(hdc), 1)
 
 	menuBrush, _, _ := createSolidBrush.Call(uintptr(0x0b0d12))
-	r, g, b := hsvToRGB(currentHue, 1.0, 1.0)
-	rgbColorRef := uintptr(r) | (uintptr(g) << 8) | (uintptr(b) << 16)
-	menuBorderPen, _, _ := createPen.Call(win.PS_SOLID, 2, rgbColorRef)
-
-	selectObject.Call(uintptr(hdc), menuBrush)
-	selectObject.Call(uintptr(hdc), menuBorderPen)
 
 	rectangleProc.Call(uintptr(hdc), 30, 30, 380, 575)
 
+	menuBrush, _, _ := createSolidBrush.Call(uintptr(0x0b0d12))
+	nullPen, _, _ := createPen.Call(win.PS_NULL, 0, 0)
+
+	oldBrush, _, _ := selectObject.Call(uintptr(hdc), menuBrush)
+	oldPen, _, _ := selectObject.Call(uintptr(hdc), nullPen)
+
+	rectangleProc.Call(uintptr(hdc), 30, 30, 380, 575)
+
+	selectObject.Call(uintptr(hdc), oldPen)
+	selectObject.Call(uintptr(hdc), oldBrush)
+	deleteObject.Call(nullPen)
 	deleteObject.Call(menuBrush)
-	deleteObject.Call(menuBorderPen)
+
+	drawSnakeRGBBorder(hdc, 30, 30, 380, 575)
 
 	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(255, 255, 255)))
 	title := fmt.Sprintf("=== MESNEVI EXTERNAL v%s ===", currentVersion)
