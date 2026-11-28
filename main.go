@@ -1118,7 +1118,7 @@ func renderEntityInfo(hdc win.HDC, tPen uintptr, gPen uintptr, oPen uintptr, hPe
 		pen, _, _ := createPen.Call(win.PS_SOLID, 2, colorRef)
 		if pen != 0 {
 			prevPen, _, _ := selectObject.Call(uintptr(hdc), pen)
-			win.MoveToEx(hdc, x1, y1, nil)
+			win.MoveToEx(hdc, int(x1), int(y1), nil)
 			win.LineTo(hdc, x2, y2)
 			selectObject.Call(uintptr(hdc), prevPen)
 			deleteObject.Call(pen)
