@@ -1418,26 +1418,7 @@ func main() {
 		time.Sleep(500 * time.Millisecond)
 	}
 
-	var clientDll uintptr
-	for {
-		clientDll, err = getModuleBaseAddress(pid, "client.dll")
-		if err == nil && clientDll != 0 {
-			fmt.Print(consoleText(
-				"\r\x1b[32m[*] client.dll bulundu!    \x1b[0m\n",
-				"\r\x1b[32m[*] client.dll found!      \x1b[0m\n",
-			))
-			break
-		}
-		fmt.Printf(consoleText(
-			"\r\x1b[33m[*] client.dll bekleniyor...\x1b[0m",
-			"\r\x1b[33m[*] Waiting for client.dll...\x1b[0m",
-		))
-		time.Sleep(500 * time.Millisecond)
-	}
-
-	win.ShowWindow(hwnd, win.SW_SHOWDEFAULT)
-
-    var clientDll uintptr
+var clientDll uintptr
 	for {
 		clientDll, err = getModuleBaseAddress(pid, "client.dll")
 		if err == nil && clientDll != 0 {
