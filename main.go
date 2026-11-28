@@ -1591,18 +1591,18 @@ var clientDll uintptr
 
 	gameHwnd := findGameWindow(pid)
 
-	if isProcessExited(procHandle) {
+	for win.GetMessage(&msg, 0, 0, 0) > 0 {
+		win.TranslateMessage(&msg)
+		win.DispatchMessage(&msg)
+
+		if isProcessExited(procHandle) {
 			fmt.Print(consoleText(
 				"\n\x1b[33m[*] cs2.exe kapandı. Çıkılıyor...\x1b[0m\n",
 				"\n\x1b[33m[*] cs2.exe exited. Exiting...\x1b[0m\n",
 			))
 			os.Exit(0)
 		}
-
-	for win.GetMessage(&msg, 0, 0, 0) > 0 {
-		win.TranslateMessage(&msg)
-		win.DispatchMessage(&msg)
-
+		
 		currentHue = math.Mod(currentHue+4.0, 360)
 
 		if gameHwnd == 0 {
