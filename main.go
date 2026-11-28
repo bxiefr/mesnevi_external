@@ -1463,14 +1463,14 @@ func findGameWindow(pid int) win.HWND {
 }
 
 func isProcessExited(procHandle windows.Handle) bool {
-	if procHandle == 0 || procHandle == windows.InvalidHandle {
-		return false
+	if procHandle != 0 && procHandle != windows.InvalidHandle {
+		event, err := windows.WaitForSingleObject(procHandle, 0)
+		if err == nil && event == windows.WAIT_OBJECT_0 {
+			return true
+		}
 	}
-	event, err := windows.WaitForSingleObject(procHandle, 0)
-	if err != nil {
-		return false
-	}
-	return event == windows.WAIT_OBJECT_0
+	pid, err := findProcessId("cs2.exe")
+	return err != nil || pid == 0
 }
 
 func main() {
