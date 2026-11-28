@@ -1135,10 +1135,6 @@ func drawInGameMenu(hdc win.HDC) {
 	setBkMode.Call(uintptr(hdc), 1)
 
 	menuBrush, _, _ := createSolidBrush.Call(uintptr(0x0b0d12))
-
-	rectangleProc.Call(uintptr(hdc), 30, 30, 380, 575)
-
-	menuBrush, _, _ := createSolidBrush.Call(uintptr(0x0b0d12))
 	nullPen, _, _ := createPen.Call(win.PS_NULL, 0, 0)
 
 	oldBrush, _, _ := selectObject.Call(uintptr(hdc), menuBrush)
