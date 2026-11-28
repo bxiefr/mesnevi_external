@@ -1462,6 +1462,17 @@ func findGameWindow(pid int) win.HWND {
 	return ctx.hwnd
 }
 
+func isProcessExited(procHandle windows.Handle) bool {
+	if procHandle == 0 || procHandle == windows.InvalidHandle {
+		return true
+	}
+	event, err := windows.WaitForSingleObject(procHandle, 0)
+	if err != nil {
+		return true
+	}
+	return event == windows.WAIT_OBJECT_0
+}
+
 func main() {
 	enableConsoleColors()
 	checkForUpdates()
@@ -1530,6 +1541,7 @@ var clientDll uintptr
 		logAndSleep("Error getting process handle", err)
 		return
 	}
+	defer windows.CloseHandle(procHandle)
 
 	hdc := win.GetDC(hwnd)
 	if hdc == 0 {
@@ -1578,6 +1590,14 @@ var clientDll uintptr
 	var msg win.MSG
 
 	gameHwnd := findGameWindow(pid)
+
+	if isProcessExited(procHandle) {
+			fmt.Print(consoleText(
+				"\n\x1b[33m[*] cs2.exe kapandı. Çıkılıyor...\x1b[0m\n",
+				"\n\x1b[33m[*] cs2.exe exited. Exiting...\x1b[0m\n",
+			))
+			os.Exit(0)
+		}
 
 	for win.GetMessage(&msg, 0, 0, 0) > 0 {
 		win.TranslateMessage(&msg)
