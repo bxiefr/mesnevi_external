@@ -1431,6 +1431,37 @@ func listenHotkeys() {
 	}
 }
 
+type enumWindowCtx struct {
+	pid  uint32
+	hwnd win.HWND
+}
+
+var enumWindowsProc = user32.NewProc("EnumWindows")
+var getWindowThreadProcessIdProc = user32.NewProc("GetWindowThreadProcessId")
+var isWindowVisibleProc = user32.NewProc("IsWindowVisible")
+
+func findGameWindow(pid int) win.HWND {
+	if pid <= 0 {
+		return 0
+	}
+	ctx := enumWindowCtx{pid: uint32(pid)}
+	cb := syscall.NewCallback(func(hwnd uintptr, lParam uintptr) uintptr {
+		c := (*enumWindowCtx)(unsafe.Pointer(lParam))
+		var winPID uint32
+		getWindowThreadProcessIdProc.Call(hwnd, uintptr(unsafe.Pointer(&winPID)))
+		if winPID == c.pid {
+			vis, _, _ := isWindowVisibleProc.Call(hwnd)
+			if vis != 0 {
+				c.hwnd = win.HWND(hwnd)
+				return 0
+			}
+		}
+		return 1
+	})
+	enumWindowsProc.Call(cb, uintptr(unsafe.Pointer(&ctx)))
+	return ctx.hwnd
+}
+
 func main() {
 	enableConsoleColors()
 	checkForUpdates()
@@ -1546,14 +1577,34 @@ var clientDll uintptr
 
 	var msg win.MSG
 
+	gameHwnd := findGameWindow(pid)
+
 	for win.GetMessage(&msg, 0, 0, 0) > 0 {
 		win.TranslateMessage(&msg)
 		win.DispatchMessage(&msg)
 
 		currentHue = math.Mod(currentHue+4.0, 360)
 
+		if gameHwnd == 0 {
+			gameHwnd = findGameWindow(pid)
+		}
+
 		hwndForeground, _, _ := getForegroundWindow.Call()
-		_ = hwndForeground
+		isGameFocused := gameHwnd != 0 && hwndForeground == uintptr(gameHwnd)
+
+		if !isGameFocused {
+			rectFull := win.RECT{Left: 0, Top: 0, Right: int32(screenWidth), Bottom: int32(screenHeight)}
+			clearDC, _, _ := createCompatibleDC.Call(uintptr(hdc))
+			clearBitmap := win.CreateCompatibleBitmap(hdc, int32(screenWidth), int32(screenHeight))
+			selectObject.Call(clearDC, uintptr(clearBitmap))
+			fillRectProc.Call(clearDC, uintptr(unsafe.Pointer(&rectFull)), bgBrush)
+			win.BitBlt(hdc, 0, 0, int32(screenWidth), int32(screenHeight), win.HDC(clearDC), 0, 0, win.SRCCOPY)
+			gdiFlush.Call()
+			deleteObject.Call(uintptr(clearBitmap))
+			deleteObject.Call(clearDC)
+			time.Sleep(30 * time.Millisecond)
+			continue
+		}
 
 		memhdc, _, _ := createCompatibleDC.Call(uintptr(hdc))
 		memBitmap := win.CreateCompatibleBitmap(hdc, int32(screenWidth), int32(screenHeight))
