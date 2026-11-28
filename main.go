@@ -1464,11 +1464,11 @@ func findGameWindow(pid int) win.HWND {
 
 func isProcessExited(procHandle windows.Handle) bool {
 	if procHandle == 0 || procHandle == windows.InvalidHandle {
-		return true
+		return false
 	}
 	event, err := windows.WaitForSingleObject(procHandle, 0)
 	if err != nil {
-		return true
+		return false
 	}
 	return event == windows.WAIT_OBJECT_0
 }
