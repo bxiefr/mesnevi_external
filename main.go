@@ -1397,7 +1397,7 @@ func main() {
 
 	win.SetTimer(hwnd, 1, frameDelay, 0)
 
-    var pid int
+	var pid int
 	var err error
 	dots := 0
 	for {
@@ -1415,6 +1415,23 @@ func main() {
 			"\r\x1b[33m[*] cs2.exe bekleniyor %s\x1b[0m",
 			"\r\x1b[33m[*] Waiting for cs2.exe %s\x1b[0m",
 		), dotStr)
+		time.Sleep(500 * time.Millisecond)
+	}
+
+	var clientDll uintptr
+	for {
+		clientDll, err = getModuleBaseAddress(pid, "client.dll")
+		if err == nil && clientDll != 0 {
+			fmt.Print(consoleText(
+				"\r\x1b[32m[*] client.dll bulundu!    \x1b[0m\n",
+				"\r\x1b[32m[*] client.dll found!      \x1b[0m\n",
+			))
+			break
+		}
+		fmt.Printf(consoleText(
+			"\r\x1b[33m[*] client.dll bekleniyor...\x1b[0m",
+			"\r\x1b[33m[*] Waiting for client.dll...\x1b[0m",
+		))
 		time.Sleep(500 * time.Millisecond)
 	}
 
