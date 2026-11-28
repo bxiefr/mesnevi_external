@@ -1437,6 +1437,8 @@ func main() {
 		time.Sleep(500 * time.Millisecond)
 	}
 
+	win.ShowWindow(hwnd, win.SW_SHOWDEFAULT)
+
 	procHandle, err := getProcessHandle(pid)
 	if err != nil {
 		logAndSleep("Error getting process handle", err)
