@@ -1152,13 +1152,11 @@ func drawInGameMenu(hdc win.HDC) {
 	deleteObject.Call(nullPen)
 	deleteObject.Call(menuBrush)
 
-	// Üst Header Şeridi
-	headerBrush, _, _ := createSolidBrush.Call(uintptr(0x16120f)) // BGR: #0f1216 koyu header tonu
+	headerBrush, _, _ := createSolidBrush.Call(uintptr(0x16120f))
 	headerRect := win.RECT{Left: 31, Top: 31, Right: 379, Bottom: 68}
 	fillRectProc.Call(uintptr(hdc), uintptr(unsafe.Pointer(&headerRect)), headerBrush)
 	deleteObject.Call(headerBrush)
 
-	// Header Altı İnce Ayırıcı Çizgi
 	sepPen, _, _ := createPen.Call(win.PS_SOLID, 1, uintptr(win.RGB(40, 48, 64)))
 	if sepPen != 0 {
 		prevPen, _, _ := selectObject.Call(uintptr(hdc), sepPen)
@@ -1168,7 +1166,6 @@ func drawInGameMenu(hdc win.HDC) {
 		deleteObject.Call(sepPen)
 	}
 
-	// Ana Başlık: MESNEVI (Beyaz) + _EXTERNAL (Turkuaz) - sıfır boşluk
 	brandMain := "MESNEVI"
 	brandMainUTF16, _ := windows.UTF16FromString(brandMain)
 	mainLen := len(brandMainUTF16) - 1
@@ -1195,7 +1192,6 @@ func drawInGameMenu(hdc win.HDC) {
 	subX := int32(46) + textSize.cx
 	textOutProc.Call(uintptr(hdc), uintptr(subX), 43, uintptr(unsafe.Pointer(&brandSubUTF16[0])), uintptr(len(brandSubUTF16)-1))
 	
-	// Sağ Üst Versiyon Etiketi (v1.9.0)
 	verText := "v" + currentVersion
 	if strings.HasPrefix(currentVersion, "v") {
 		verText = currentVersion
@@ -1276,7 +1272,11 @@ func drawInGameMenu(hdc win.HDC) {
 			continue
 		}
 
-		setTextColor.Call(uintptr(hdc), uintptr(win.RGB(210, 215, 225)))
+		labelColor := uintptr(win.RGB(145, 155, 175))
+		if item.active {
+			labelColor = uintptr(win.RGB(230, 235, 245))
+		}
+		setTextColor.Call(uintptr(hdc), labelColor)
 		labelUTF16, _ := windows.UTF16FromString(item.label)
 		textOutProc.Call(uintptr(hdc), 55, uintptr(startY), uintptr(unsafe.Pointer(&labelUTF16[0])), uintptr(len(labelUTF16)-1))
 
@@ -1300,6 +1300,15 @@ func drawInGameMenu(hdc win.HDC) {
 		statusUTF16, _ := windows.UTF16FromString(item.status)
 		textOutProc.Call(uintptr(hdc), 260, uintptr(startY), uintptr(unsafe.Pointer(&statusUTF16[0])), uintptr(len(statusUTF16)-1))
 
+		if item.tag == "color" {
+			swatchBrush, _, _ := createSolidBrush.Call(skeletonColor)
+			if swatchBrush != 0 {
+				swatchRect := win.RECT{Left: 346, Top: startY + 2, Right: 368, Bottom: startY + 16}
+				fillRectProc.Call(uintptr(hdc), uintptr(unsafe.Pointer(&swatchRect)), swatchBrush)
+				deleteObject.Call(swatchBrush)
+			}
+		}
+
 		startY += 23
 	}
 
@@ -1310,13 +1319,6 @@ func drawInGameMenu(hdc win.HDC) {
 	}
 	footerUTF16, _ := windows.UTF16FromString(footer)
 	textOutProc.Call(uintptr(hdc), 50, uintptr(startY+5), uintptr(unsafe.Pointer(&footerUTF16[0])), uintptr(len(footerUTF16)-1))
-}
-
-func getStatusText(status bool) string {
-	if status {
-		return "[ AÇIK ]"
-	}
-	return "[ KAPALI ]"
 }
 
 func windowProc(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
