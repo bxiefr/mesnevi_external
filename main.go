@@ -1750,7 +1750,3 @@ wasFocused = true
 		}
 	}
 }
-
-		time.Sleep(time.Millisecond * 2)
-	}
-}
