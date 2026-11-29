@@ -9,8 +9,8 @@ permissions:
   contents: write
 
 env:
-  TARGET_BRANCH: "v1.8.9"
-  VERSION: "1.8.9"
+  TARGET_BRANCH: "v1.9.0"
+  VERSION: "1.9.0"
 
 jobs:
   build:
