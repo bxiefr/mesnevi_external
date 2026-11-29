@@ -1667,6 +1667,11 @@ var clientDll uintptr
 	win.BitBlt(hdc, 0, 0, int32(screenWidth), int32(screenHeight), memhdc, 0, 0, win.SRCCOPY)
 	gdiFlush.Call()
 
+	targetFrame := time.Duration(frameDelay) * time.Millisecond
+	if targetFrame < 4*time.Millisecond {
+		targetFrame = 4 * time.Millisecond
+	}
+
 	for win.GetMessage(&msg, 0, 0, 0) > 0 {
 		win.TranslateMessage(&msg)
 		win.DispatchMessage(&msg)
@@ -1706,6 +1711,8 @@ var clientDll uintptr
 	continue
 }
 wasFocused = true
+
+        frameStart := time.Now()
 		
 		selectObject.Call(uintptr(memhdc), bgBrush)
         selectObject.Call(uintptr(memhdc), font)
@@ -1734,6 +1741,15 @@ wasFocused = true
 
 		win.BitBlt(hdc, 0, 0, int32(screenWidth), int32(screenHeight), win.HDC(memhdc), 0, 0, win.SRCCOPY)
 		gdiFlush.Call()
+
+		elapsed := time.Since(frameStart)
+		if elapsed < targetFrame {
+			time.Sleep(targetFrame - elapsed)
+		} else {
+			time.Sleep(time.Millisecond)
+		}
+	}
+}
 
 		time.Sleep(time.Millisecond * 2)
 	}
