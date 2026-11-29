@@ -1301,13 +1301,31 @@ func drawInGameMenu(hdc win.HDC) {
 		textOutProc.Call(uintptr(hdc), 260, uintptr(startY), uintptr(unsafe.Pointer(&statusUTF16[0])), uintptr(len(statusUTF16)-1))
 
 		if item.tag == "color" {
-			swatchBrush, _, _ := createSolidBrush.Call(skeletonColor)
-			if swatchBrush != 0 {
-				swatchRect := win.RECT{Left: 346, Top: startY + 2, Right: 368, Bottom: startY + 16}
-				fillRectProc.Call(uintptr(hdc), uintptr(unsafe.Pointer(&swatchRect)), swatchBrush)
-				deleteObject.Call(swatchBrush)
-			}
-		}
+	var previewColor uintptr
+	switch skeletonColorIndex {
+	case 0:
+		previewColor = uintptr(win.RGB(120, 142, 255))
+	case 1:
+		previewColor = uintptr(win.RGB(120, 255, 125))
+	case 2:
+		previewColor = uintptr(win.RGB(255, 120, 122))
+	case 3:
+		previewColor = uintptr(win.RGB(255, 215, 0))
+	case 4:
+		previewColor = uintptr(win.RGB(128, 0, 128))
+	case 5:
+		previewColor = uintptr(win.RGB(0, 255, 255))
+	default:
+		previewColor = uintptr(win.RGB(255, 255, 255))
+	}
+
+	swatchBrush, _, _ := createSolidBrush.Call(previewColor)
+	if swatchBrush != 0 {
+		swatchRect := win.RECT{Left: 342, Top: startY + 2, Right: 368, Bottom: startY + 16}
+		fillRectProc.Call(uintptr(hdc), uintptr(unsafe.Pointer(&swatchRect)), swatchBrush)
+		deleteObject.Call(swatchBrush)
+	}
+}
 
 		startY += 23
 	}
