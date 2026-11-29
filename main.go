@@ -162,6 +162,7 @@ var (
 	getStdHandleProc           = kernel32Proc.NewProc("GetStdHandle")
 	getConsoleModeProc         = kernel32Proc.NewProc("GetConsoleMode")
 	setConsoleModeProc         = kernel32Proc.NewProc("SetConsoleMode")
+	getTextExtentPoint32       = gdi32.NewProc("GetTextExtentPoint32W")
 )
 
 const (
@@ -1163,17 +1164,33 @@ func drawInGameMenu(hdc win.HDC) {
 		deleteObject.Call(sepPen)
 	}
 
-	// Ana Başlık: MESNEVI (Beyaz) + _EXTERNAL (Turkuaz)
-	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(245, 248, 255)))
+	// Ana Başlık: MESNEVI (Beyaz) + _EXTERNAL (Turkuaz) - sıfır boşluk
 	brandMain := "MESNEVI"
 	brandMainUTF16, _ := windows.UTF16FromString(brandMain)
-	textOutProc.Call(uintptr(hdc), 46, 43, uintptr(unsafe.Pointer(&brandMainUTF16[0])), uintptr(len(brandMainUTF16)-1))
+	mainLen := len(brandMainUTF16) - 1
+
+	var textSize struct {
+		cx int32
+		cy int32
+	}
+	if mainLen > 0 {
+		getTextExtentPoint32.Call(
+			uintptr(hdc),
+			uintptr(unsafe.Pointer(&brandMainUTF16[0])),
+			uintptr(mainLen),
+			uintptr(unsafe.Pointer(&textSize)),
+		)
+	}
+
+	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(245, 248, 255)))
+	textOutProc.Call(uintptr(hdc), 46, 43, uintptr(unsafe.Pointer(&brandMainUTF16[0])), uintptr(mainLen))
 
 	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(0, 200, 255)))
 	brandSub := "_EXTERNAL"
 	brandSubUTF16, _ := windows.UTF16FromString(brandSub)
-	textOutProc.Call(uintptr(hdc), 108, 43, uintptr(unsafe.Pointer(&brandSubUTF16[0])), uintptr(len(brandSubUTF16)-1))
-
+	subX := int32(46) + textSize.cx
+	textOutProc.Call(uintptr(hdc), uintptr(subX), 43, uintptr(unsafe.Pointer(&brandSubUTF16[0])), uintptr(len(brandSubUTF16)-1))
+	
 	// Sağ Üst Versiyon Etiketi (v1.9.0)
 	verText := "v" + currentVersion
 	if strings.HasPrefix(currentVersion, "v") {
