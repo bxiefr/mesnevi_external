@@ -128,8 +128,8 @@ type Config struct {
 
 var (
 	menuLang                   string = "tr" // "tr" veya "en"
-	colorNamesTR               = []string{"MAVİ", "YEŞİL", "KIRMIZI", "SARI", "MOR", "TURKUAZ"}
-	colorNamesEN               = []string{"BLUE", "GREEN", "RED", "YELLOW", "PURPLE", "CYAN"}
+	colorNamesTR               = []string{"MAVİ", "YEŞİL", "KIRMIZI", "SARI", "MOR", "TURKUAZ", "BEYAZ"}
+	colorNamesEN               = []string{"BLUE", "GREEN", "RED", "YELLOW", "PURPLE", "CYAN", "WHITE"}
 	cachedScreenWidth          float32
 	cachedScreenHeight         float32
 	wasFocused                 bool
@@ -1288,7 +1288,7 @@ func drawInGameMenu(hdc win.HDC) {
 		case "panic":
 			setTextColor.Call(uintptr(hdc), uintptr(win.RGB(255, 70, 70)))
 		case "color":
-			setTextColor.Call(uintptr(hdc), uintptr(win.RGB(0, 255, 120)))
+			setTextColor.Call(uintptr(hdc), skeletonColor)
 		default:
 			if item.active {
 				setTextColor.Call(uintptr(hdc), uintptr(win.RGB(0, 255, 120)))
@@ -1629,8 +1629,9 @@ var clientDll uintptr
 	yellowThemePen, _, _ := createPen.Call(win.PS_SOLID, 1, 0x00d7ff)
 	purpleThemePen, _, _ := createPen.Call(win.PS_SOLID, 1, 0x800080)
 	cyanThemePen, _, _ := createPen.Call(win.PS_SOLID, 1, 0xffff00)
+	whiteThemePen, _, _ := createPen.Call(win.PS_SOLID, 1, 0xffffff)
 
-	themePens = []uintptr{blueThemePen, greenThemePen, redThemePen, yellowThemePen, purpleThemePen, cyanThemePen}
+	themePens = []uintptr{blueThemePen, greenThemePen, redThemePen, yellowThemePen, purpleThemePen, cyanThemePen, whiteThemePen}
 
 	outlinePen, _, _ = createPen.Call(win.PS_SOLID, 1, 0x000000)
 	if outlinePen == 0 { return }
