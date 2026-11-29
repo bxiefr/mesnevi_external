@@ -1640,6 +1640,16 @@ var clientDll uintptr
 
 	gameHwnd := findGameWindow(pid)
 
+	rectInit := win.RECT{Left: 0, Top: 0, Right: int32(screenWidth), Bottom: int32(screenHeight)}
+	initDC, _, _ := createCompatibleDC.Call(uintptr(hdc))
+	initBitmap := win.CreateCompatibleBitmap(hdc, int32(screenWidth), int32(screenHeight))
+	selectObject.Call(initDC, uintptr(initBitmap))
+	fillRectProc.Call(initDC, uintptr(unsafe.Pointer(&rectInit)), bgBrush)
+	win.BitBlt(hdc, 0, 0, int32(screenWidth), int32(screenHeight), win.HDC(initDC), 0, 0, win.SRCCOPY)
+	gdiFlush.Call()
+	deleteObject.Call(uintptr(initBitmap))
+	deleteObject.Call(initDC)
+
 	for win.GetMessage(&msg, 0, 0, 0) > 0 {
 		win.TranslateMessage(&msg)
 		win.DispatchMessage(&msg)
