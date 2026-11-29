@@ -132,6 +132,7 @@ var (
 	colorNamesEN               = []string{"BLUE", "GREEN", "RED", "YELLOW", "PURPLE", "CYAN"}
 	cachedScreenWidth          float32
 	cachedScreenHeight         float32
+	wasFocused                 bool
 	user32                     = windows.NewLazySystemDLL("user32.dll")
 	getForegroundWindow        = user32.NewProc("GetForegroundWindow")
 	gdi32                      = windows.NewLazySystemDLL("gdi32.dll")
@@ -1576,8 +1577,8 @@ var clientDll uintptr
 			break
 		}
 		fmt.Printf(consoleText(
-			"\r\x1b[33m[*] client.dll bekleniyor...\x1b[0m",
-			"\r\x1b[33m[*] Waiting for client.dll...\x1b[0m",
+			"\r\x1b[33m[*] client.dll bekleniyor \x1b[0m",
+			"\r\x1b[33m[*] Waiting for client.dll \x1b[0m",
 		))
 		time.Sleep(500 * time.Millisecond)
 	}
@@ -1661,18 +1662,22 @@ var clientDll uintptr
 		isGameFocused := gameHwnd != 0 && hwndForeground == uintptr(gameHwnd)
 
 		if !isGameFocused {
-			rectFull := win.RECT{Left: 0, Top: 0, Right: int32(screenWidth), Bottom: int32(screenHeight)}
-			clearDC, _, _ := createCompatibleDC.Call(uintptr(hdc))
-			clearBitmap := win.CreateCompatibleBitmap(hdc, int32(screenWidth), int32(screenHeight))
-			selectObject.Call(clearDC, uintptr(clearBitmap))
-			fillRectProc.Call(clearDC, uintptr(unsafe.Pointer(&rectFull)), bgBrush)
-			win.BitBlt(hdc, 0, 0, int32(screenWidth), int32(screenHeight), win.HDC(clearDC), 0, 0, win.SRCCOPY)
-			gdiFlush.Call()
-			deleteObject.Call(uintptr(clearBitmap))
-			deleteObject.Call(clearDC)
-			time.Sleep(30 * time.Millisecond)
+			if wasFocused {
+				rectFull := win.RECT{Left: 0, Top: 0, Right: int32(screenWidth), Bottom: int32(screenHeight)}
+				clearDC, _, _ := createCompatibleDC.Call(uintptr(hdc))
+				clearBitmap := win.CreateCompatibleBitmap(hdc, int32(screenWidth), int32(screenHeight))
+				selectObject.Call(clearDC, uintptr(clearBitmap))
+				fillRectProc.Call(clearDC, uintptr(unsafe.Pointer(&rectFull)), bgBrush)
+				win.BitBlt(hdc, 0, 0, int32(screenWidth), int32(screenHeight), win.HDC(clearDC), 0, 0, win.SRCCOPY)
+				gdiFlush.Call()
+				deleteObject.Call(uintptr(clearBitmap))
+				deleteObject.Call(clearDC)
+				wasFocused = false
+			}
+			time.Sleep(50 * time.Millisecond)
 			continue
 		}
+		wasFocused = true
 
 		memhdc, _, _ := createCompatibleDC.Call(uintptr(hdc))
 		memBitmap := win.CreateCompatibleBitmap(hdc, int32(screenWidth), int32(screenHeight))
@@ -1680,7 +1685,7 @@ var clientDll uintptr
 		selectObject.Call(uintptr(memhdc), bgBrush)
 		selectObject.Call(uintptr(memhdc), font)
 
-        rectFull := win.RECT{Left: 0, Top: 0, Right: int32(screenWidth), Bottom: int32(screenHeight)}
+		rectFull := win.RECT{Left: 0, Top: 0, Right: int32(screenWidth), Bottom: int32(screenHeight)}
 		fillRectProc.Call(uintptr(memhdc), uintptr(unsafe.Pointer(&rectFull)), bgBrush)
 
 		activeThemePen := themePens[skeletonColorIndex]
