@@ -1262,7 +1262,7 @@ func drawInGameMenu(hdc win.HDC) {
 		}
 	}
 
-	startY := int32(75)
+startY := int32(75)
 	for _, item := range items {
 		if item.isHeader {
 			setTextColor.Call(uintptr(hdc), uintptr(win.RGB(140, 150, 170)))
@@ -1280,6 +1280,24 @@ func drawInGameMenu(hdc win.HDC) {
 		labelUTF16, _ := windows.UTF16FromString(item.label)
 		textOutProc.Call(uintptr(hdc), 55, uintptr(startY), uintptr(unsafe.Pointer(&labelUTF16[0])), uintptr(len(labelUTF16)-1))
 
+		var previewColor uintptr
+		switch skeletonColorIndex {
+		case 0:
+			previewColor = uintptr(win.RGB(120, 142, 255))
+		case 1:
+			previewColor = uintptr(win.RGB(120, 255, 125))
+		case 2:
+			previewColor = uintptr(win.RGB(255, 120, 122))
+		case 3:
+			previewColor = uintptr(win.RGB(255, 215, 0))
+		case 4:
+			previewColor = uintptr(win.RGB(128, 0, 128))
+		case 5:
+			previewColor = uintptr(win.RGB(0, 255, 255))
+		default:
+			previewColor = uintptr(win.RGB(255, 255, 255))
+		}
+
 		switch item.tag {
 		case "save", "lang":
 			setTextColor.Call(uintptr(hdc), uintptr(win.RGB(0, 200, 255)))
@@ -1288,7 +1306,7 @@ func drawInGameMenu(hdc win.HDC) {
 		case "panic":
 			setTextColor.Call(uintptr(hdc), uintptr(win.RGB(255, 70, 70)))
 		case "color":
-			setTextColor.Call(uintptr(hdc), skeletonColor)
+			setTextColor.Call(uintptr(hdc), previewColor)
 		default:
 			if item.active {
 				setTextColor.Call(uintptr(hdc), uintptr(win.RGB(0, 255, 120)))
@@ -1301,31 +1319,13 @@ func drawInGameMenu(hdc win.HDC) {
 		textOutProc.Call(uintptr(hdc), 260, uintptr(startY), uintptr(unsafe.Pointer(&statusUTF16[0])), uintptr(len(statusUTF16)-1))
 
 		if item.tag == "color" {
-	var previewColor uintptr
-	switch skeletonColorIndex {
-	case 0:
-		previewColor = uintptr(win.RGB(120, 142, 255))
-	case 1:
-		previewColor = uintptr(win.RGB(120, 255, 125))
-	case 2:
-		previewColor = uintptr(win.RGB(255, 120, 122))
-	case 3:
-		previewColor = uintptr(win.RGB(255, 215, 0))
-	case 4:
-		previewColor = uintptr(win.RGB(128, 0, 128))
-	case 5:
-		previewColor = uintptr(win.RGB(0, 255, 255))
-	default:
-		previewColor = uintptr(win.RGB(255, 255, 255))
-	}
-
-	swatchBrush, _, _ := createSolidBrush.Call(previewColor)
-	if swatchBrush != 0 {
-		swatchRect := win.RECT{Left: 342, Top: startY + 2, Right: 368, Bottom: startY + 16}
-		fillRectProc.Call(uintptr(hdc), uintptr(unsafe.Pointer(&swatchRect)), swatchBrush)
-		deleteObject.Call(swatchBrush)
-	}
-}
+			swatchBrush, _, _ := createSolidBrush.Call(previewColor)
+			if swatchBrush != 0 {
+				swatchRect := win.RECT{Left: 342, Top: startY + 2, Right: 368, Bottom: startY + 16}
+				fillRectProc.Call(uintptr(hdc), uintptr(unsafe.Pointer(&swatchRect)), swatchBrush)
+				deleteObject.Call(swatchBrush)
+			}
+		}
 
 		startY += 23
 	}
