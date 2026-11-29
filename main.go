@@ -1147,13 +1147,44 @@ func drawInGameMenu(hdc win.HDC) {
 	deleteObject.Call(nullPen)
 	deleteObject.Call(menuBrush)
 
+	// Üst Header Şeridi
+	headerBrush, _, _ := createSolidBrush.Call(uintptr(0x16120f)) // BGR: #0f1216 koyu header tonu
+	headerRect := win.RECT{Left: 31, Top: 31, Right: 379, Bottom: 68}
+	fillRectProc.Call(uintptr(hdc), uintptr(unsafe.Pointer(&headerRect)), headerBrush)
+	deleteObject.Call(headerBrush)
+
+	// Header Altı İnce Ayırıcı Çizgi
+	sepPen, _, _ := createPen.Call(win.PS_SOLID, 1, uintptr(win.RGB(40, 48, 64)))
+	if sepPen != 0 {
+		prevPen, _, _ := selectObject.Call(uintptr(hdc), sepPen)
+		win.MoveToEx(hdc, 31, 68, nil)
+		win.LineTo(hdc, 379, 68)
+		selectObject.Call(uintptr(hdc), prevPen)
+		deleteObject.Call(sepPen)
+	}
+
+	// Ana Başlık: MESNEVI (Beyaz) + EXTERNAL (Turkuaz)
+	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(245, 248, 255)))
+	brandMain := "MESNEVI"
+	brandMainUTF16, _ := windows.UTF16FromString(brandMain)
+	textOutProc.Call(uintptr(hdc), 46, 43, uintptr(unsafe.Pointer(&brandMainUTF16[0])), uintptr(len(brandMainUTF16)-1))
+
+	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(0, 200, 255)))
+	brandSub := "EXTERNAL"
+	brandSubUTF16, _ := windows.UTF16FromString(brandSub)
+	textOutProc.Call(uintptr(hdc), 115, 43, uintptr(unsafe.Pointer(&brandSubUTF16[0])), uintptr(len(brandSubUTF16)-1))
+
+	// Sağ Üst Versiyon Etiketi (v1.9.0)
+	verText := "v" + currentVersion
+	if strings.HasPrefix(currentVersion, "v") {
+		verText = currentVersion
+	}
+	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(130, 145, 170)))
+	verUTF16, _ := windows.UTF16FromString(verText)
+	textOutProc.Call(uintptr(hdc), 322, 43, uintptr(unsafe.Pointer(&verUTF16[0])), uintptr(len(verUTF16)-1))
+
 	drawSnakeRGBBorder(hdc, 30, 30, 380, 575)
-
-	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(255, 255, 255)))
-	title := fmt.Sprintf("=== MESNEVI EXTERNAL v%s ===", currentVersion)
-	titleUTF16, _ := windows.UTF16FromString(title)
-	textOutProc.Call(uintptr(hdc), 50, 45, uintptr(unsafe.Pointer(&titleUTF16[0])), uintptr(len(titleUTF16)-1))
-
+	
 	currentColor := getCurrentColorName()
 	isEN := menuLang == "en"
 
