@@ -164,6 +164,9 @@ var (
 	getConsoleModeProc         = kernel32Proc.NewProc("GetConsoleMode")
 	setConsoleModeProc         = kernel32Proc.NewProc("SetConsoleMode")
 	getTextExtentPoint32       = gdi32.NewProc("GetTextExtentPoint32W")
+	memhdc                     win.HDC
+	memBitmap                  win.HBITMAP
+	oldMemBitmap               uintptr
 )
 
 const (
@@ -1459,8 +1462,14 @@ func listenHotkeys() {
 			saveConfig()
 			playBeep(true)
 		}
-		if isKeyPressed(0x2E) { // VK_DELETE -> PANIC BUTTON
+        if isKeyPressed(0x2E) {
 			playBeep(false)
+			if memhdc != 0 {
+				selectObject.Call(uintptr(memhdc), oldMemBitmap)
+				deleteObject.Call(uintptr(memBitmap))
+				deleteObject.Call(uintptr(memhdc))
+				memhdc = 0
+			}
 			os.Exit(0)
 		}
 		if isKeyPressed(0x24) { // HOME -> Menü Dili Değiştir (TR/EN)
@@ -1471,8 +1480,14 @@ func listenHotkeys() {
 			resetToDefault(true)
 			playBeep(true)
 		}
-		if isKeyPressed(0x23) { // END -> Normal Çıkış
+		if isKeyPressed(0x23) {
 			playBeep(false)
+			if memhdc != 0 {
+				selectObject.Call(uintptr(memhdc), oldMemBitmap)
+				deleteObject.Call(uintptr(memBitmap))
+				deleteObject.Call(uintptr(memhdc))
+				memhdc = 0
+			}
 			os.Exit(0)
 		}
 
@@ -1640,21 +1655,29 @@ var clientDll uintptr
 
 	gameHwnd := findGameWindow(pid)
 
-	rectInit := win.RECT{Left: 0, Top: 0, Right: int32(screenWidth), Bottom: int32(screenHeight)}
-	initDC, _, _ := createCompatibleDC.Call(uintptr(hdc))
-	initBitmap := win.CreateCompatibleBitmap(hdc, int32(screenWidth), int32(screenHeight))
-	selectObject.Call(initDC, uintptr(initBitmap))
-	fillRectProc.Call(initDC, uintptr(unsafe.Pointer(&rectInit)), bgBrush)
-	win.BitBlt(hdc, 0, 0, int32(screenWidth), int32(screenHeight), win.HDC(initDC), 0, 0, win.SRCCOPY)
+	memhdcRaw, _, _ := createCompatibleDC.Call(uintptr(hdc))
+	memhdc = win.HDC(memhdcRaw)
+	memBitmap = win.CreateCompatibleBitmap(hdc, int32(screenWidth), int32(screenHeight))
+	oldMemBitmap, _, _ = selectObject.Call(uintptr(memhdc), uintptr(memBitmap))
+	selectObject.Call(uintptr(memhdc), bgBrush)
+	selectObject.Call(uintptr(memhdc), font)
+
+	rectFull := win.RECT{Left: 0, Top: 0, Right: int32(screenWidth), Bottom: int32(screenHeight)}
+	fillRectProc.Call(uintptr(memhdc), uintptr(unsafe.Pointer(&rectFull)), bgBrush)
+	win.BitBlt(hdc, 0, 0, int32(screenWidth), int32(screenHeight), memhdc, 0, 0, win.SRCCOPY)
 	gdiFlush.Call()
-	deleteObject.Call(uintptr(initBitmap))
-	deleteObject.Call(initDC)
 
 	for win.GetMessage(&msg, 0, 0, 0) > 0 {
 		win.TranslateMessage(&msg)
 		win.DispatchMessage(&msg)
 
 		if isProcessExited(procHandle) {
+			if memhdc != 0 {
+				selectObject.Call(uintptr(memhdc), oldMemBitmap)
+				deleteObject.Call(uintptr(memBitmap))
+				deleteObject.Call(uintptr(memhdc))
+				memhdc = 0
+			}
 			fmt.Print(consoleText(
 				"\n\x1b[33m[*] cs2.exe kapandı. Çıkılıyor...\x1b[0m\n",
 				"\n\x1b[33m[*] cs2.exe exited. Exiting...\x1b[0m\n",
@@ -1671,32 +1694,22 @@ var clientDll uintptr
 		hwndForeground, _, _ := getForegroundWindow.Call()
 		isGameFocused := gameHwnd != 0 && hwndForeground == uintptr(gameHwnd)
 
-		if !isGameFocused {
-			if wasFocused {
-				rectFull := win.RECT{Left: 0, Top: 0, Right: int32(screenWidth), Bottom: int32(screenHeight)}
-				clearDC, _, _ := createCompatibleDC.Call(uintptr(hdc))
-				clearBitmap := win.CreateCompatibleBitmap(hdc, int32(screenWidth), int32(screenHeight))
-				selectObject.Call(clearDC, uintptr(clearBitmap))
-				fillRectProc.Call(clearDC, uintptr(unsafe.Pointer(&rectFull)), bgBrush)
-				win.BitBlt(hdc, 0, 0, int32(screenWidth), int32(screenHeight), win.HDC(clearDC), 0, 0, win.SRCCOPY)
-				gdiFlush.Call()
-				deleteObject.Call(uintptr(clearBitmap))
-				deleteObject.Call(clearDC)
-				wasFocused = false
-			}
-			time.Sleep(50 * time.Millisecond)
-			continue
-		}
-		wasFocused = true
 
-		memhdc, _, _ := createCompatibleDC.Call(uintptr(hdc))
-		memBitmap := win.CreateCompatibleBitmap(hdc, int32(screenWidth), int32(screenHeight))
-		selectObject.Call(uintptr(memhdc), uintptr(memBitmap))
-		selectObject.Call(uintptr(memhdc), bgBrush)
-		selectObject.Call(uintptr(memhdc), font)
-
-		rectFull := win.RECT{Left: 0, Top: 0, Right: int32(screenWidth), Bottom: int32(screenHeight)}
+        if !isGameFocused {
+	if wasFocused {
 		fillRectProc.Call(uintptr(memhdc), uintptr(unsafe.Pointer(&rectFull)), bgBrush)
+		win.BitBlt(hdc, 0, 0, int32(screenWidth), int32(screenHeight), memhdc, 0, 0, win.SRCCOPY)
+		gdiFlush.Call()
+		wasFocused = false
+	}
+	time.Sleep(50 * time.Millisecond)
+	continue
+}
+wasFocused = true
+		
+		selectObject.Call(uintptr(memhdc), bgBrush)
+        selectObject.Call(uintptr(memhdc), font)
+        fillRectProc.Call(uintptr(memhdc), uintptr(unsafe.Pointer(&rectFull)), bgBrush)
 
 		activeThemePen := themePens[skeletonColorIndex]
 		skeletonColor = activeThemePen
@@ -1721,9 +1734,6 @@ var clientDll uintptr
 
 		win.BitBlt(hdc, 0, 0, int32(screenWidth), int32(screenHeight), win.HDC(memhdc), 0, 0, win.SRCCOPY)
 		gdiFlush.Call()
-		
-		deleteObject.Call(uintptr(memBitmap))
-		deleteObject.Call(memhdc)
 
 		time.Sleep(time.Millisecond * 2)
 	}
