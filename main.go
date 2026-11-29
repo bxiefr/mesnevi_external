@@ -1163,16 +1163,16 @@ func drawInGameMenu(hdc win.HDC) {
 		deleteObject.Call(sepPen)
 	}
 
-	// Ana Başlık: MESNEVI (Beyaz) + EXTERNAL (Turkuaz)
+	// Ana Başlık: MESNEVI (Beyaz) + _EXTERNAL (Turkuaz)
 	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(245, 248, 255)))
 	brandMain := "MESNEVI"
 	brandMainUTF16, _ := windows.UTF16FromString(brandMain)
 	textOutProc.Call(uintptr(hdc), 46, 43, uintptr(unsafe.Pointer(&brandMainUTF16[0])), uintptr(len(brandMainUTF16)-1))
 
 	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(0, 200, 255)))
-	brandSub := "EXTERNAL"
+	brandSub := "_EXTERNAL"
 	brandSubUTF16, _ := windows.UTF16FromString(brandSub)
-	textOutProc.Call(uintptr(hdc), 115, 43, uintptr(unsafe.Pointer(&brandSubUTF16[0])), uintptr(len(brandSubUTF16)-1))
+	textOutProc.Call(uintptr(hdc), 108, 43, uintptr(unsafe.Pointer(&brandSubUTF16[0])), uintptr(len(brandSubUTF16)-1))
 
 	// Sağ Üst Versiyon Etiketi (v1.9.0)
 	verText := "v" + currentVersion
