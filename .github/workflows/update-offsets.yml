@@ -201,37 +201,80 @@ jobs:
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
 
-          git fetch origin
-          git checkout cli || git checkout -b cli origin/cli
+          # path'li git log'un dogru calismasi icin tam gecmis lazim
+          if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+            git fetch --unshallow origin
+          fi
+          git fetch --prune origin '+refs/heads/*:refs/remotes/origin/*'
+
+          git checkout -B cli origin/cli
           mkdir -p docs
 
-          python3 -c '
-          import json, os
+          python3 - <<'PY'
+          import json, os, subprocess
           from datetime import datetime, timezone, timedelta
 
           tz = timezone(timedelta(hours=3))
-          now = datetime.now(tz).isoformat(timespec="seconds")
+          STATUS_PATH = "docs/status.json"
+
+          def git_time(ref, path=None):
+              cmd = ["git", "log", "-1", "--format=%cI", f"origin/{ref}"]
+              if path:
+                  cmd += ["--", path]
+              out = subprocess.run(cmd, capture_output=True, text=True).stdout.strip()
+              if not out:
+                  return None
+              return datetime.fromisoformat(out).astimezone(tz)
 
           branches = os.environ["TARGET_BRANCHES"].split()
-          data = {
-              "offset_sync": now,
-              "branches": [{"name": b, "updated_at": now} for b in branches]
-          }
+          entries = []
+          offset_times = []
 
-          with open("docs/status.json", "w", encoding="utf-8") as f:
-              json.dump(data, f, indent=2)
-          '
+          for b in branches:
+              t = git_time(b)
+              if t is None:
+                  print(f"warning: origin/{b} bulunamadi, atlaniyor")
+                  continue
+              entries.append({"name": b, "updated_at": t.isoformat(timespec="seconds")})
+              o = git_time(b, "offsets.json")
+              if o:
+                  offset_times.append(o)
+
+          if not entries:
+              raise SystemExit("hicbir branch bulunamadi")
+
+          prev = {}
+          if os.path.exists(STATUS_PATH):
+              try:
+                  with open(STATUS_PATH, encoding="utf-8") as f:
+                      prev = json.load(f)
+              except Exception:
+                  pass
+
+          if offset_times:
+              offset = max(offset_times).isoformat(timespec="seconds")
+          else:
+              offset = prev.get("offset_sync") or datetime.now(tz).isoformat(timespec="seconds")
+
+          with open(STATUS_PATH, "w", encoding="utf-8") as f:
+              json.dump({"offset_sync": offset, "branches": entries}, f, indent=2)
+          PY
 
           git add docs/status.json
           git commit -m "chore: update status.json" || echo "No changes to commit for status.json"
-          git push origin cli || echo "Push skipped or failed for cli"
+          git push origin cli || (git pull --rebase origin cli && git push origin cli)
 
-      - name: Trigger central build-go.yml workflow
+      - name: Trigger build workflows
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          curl -X POST \
-            -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            https://api.github.com/repos/${{ github.repository }}/actions/workflows/build-go.yml/dispatches \
-            -d '{"ref":"cli"}'
+          failed=0
+          for wf in build-go.yml build_next.yml; do
+            echo "Dispatching $wf"
+            curl -fsS -X POST \
+              -H "Accept: application/vnd.github+json" \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/${{ github.repository }}/actions/workflows/$wf/dispatches" \
+              -d '{"ref":"cli"}' || { echo "::error::$wf tetiklenemedi"; failed=1; }
+          done
+          exit $failed
