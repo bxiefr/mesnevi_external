@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync"
 	"regexp"
 	"strconv"
 	"runtime"
@@ -1131,6 +1132,39 @@ func renderEntityInfo(hdc win.HDC, tPen uintptr, gPen uintptr, oPen uintptr, hPe
 	}
 }
 
+var cleanupOnce sync.Once
+
+func cleanupResources(hdc win.HDC, memhdc win.HDC, memBitmap uintptr, oldBitmap uintptr, bgBrush uintptr, font uintptr, procHandle syscall.Handle, extraPens ...uintptr) {
+	cleanupOnce.Do(func() {
+		if memhdc != 0 {
+			if oldBitmap != 0 {
+				selectObject.Call(uintptr(memhdc), oldBitmap)
+			}
+			deleteDCProc.Call(uintptr(memhdc))
+		}
+		if memBitmap != 0 {
+			deleteObject.Call(memBitmap)
+		}
+		if bgBrush != 0 {
+			deleteObject.Call(bgBrush)
+		}
+		if font != 0 {
+			deleteObject.Call(font)
+		}
+		for _, pen := range extraPens {
+			if pen != 0 {
+				deleteObject.Call(pen)
+			}
+		}
+		if hdc != 0 && overlayHwnd != 0 {
+			win.ReleaseDC(overlayHwnd, hdc)
+		}
+		if procHandle != 0 && procHandle != syscall.InvalidHandle {
+			syscall.CloseHandle(procHandle)
+		}
+	})
+}
+
 func drawInGameMenu(hdc win.HDC) {
 	if !menuOpen {
 		return
@@ -1484,13 +1518,9 @@ func listenHotkeys() {
 		}
         if isKeyPressed(0x2E) {
 			playBeep(false)
-			if memhdc != 0 {
-				selectObject.Call(uintptr(memhdc), oldMemBitmap)
-				deleteObject.Call(uintptr(memBitmap))
-				deleteObject.Call(uintptr(memhdc))
-				memhdc = 0
-			}
+			cleanupResources(hdc, memhdc, memBitmap, oldBitmap, bgBrush, font, procHandle, themePens...)
 			os.Exit(0)
+			}
 		}
 		if isKeyPressed(0x24) { // HOME -> Menü Dili Değiştir (TR/EN)
 			toggleMenuLang()
@@ -1502,13 +1532,9 @@ func listenHotkeys() {
 		}
 		if isKeyPressed(0x23) {
 			playBeep(false)
-			if memhdc != 0 {
-				selectObject.Call(uintptr(memhdc), oldMemBitmap)
-				deleteObject.Call(uintptr(memBitmap))
-				deleteObject.Call(uintptr(memhdc))
-				memhdc = 0
-			}
+			cleanupResources(hdc, memhdc, memBitmap, oldBitmap, bgBrush, font, procHandle, themePens...)
 			os.Exit(0)
+			}
 		}
 
 		time.Sleep(50 * time.Millisecond)
@@ -1698,11 +1724,7 @@ var clientDll uintptr
 		win.DispatchMessage(&msg)
 
 		if isProcessExited(procHandle) {
-			if memhdc != 0 {
-				selectObject.Call(uintptr(memhdc), oldMemBitmap)
-				deleteObject.Call(uintptr(memBitmap))
-				deleteObject.Call(uintptr(memhdc))
-				memhdc = 0
+			cleanupResources(hdc, procHandle, themePens...)
 			}
 			fmt.Print(consoleText(
 				"\n\x1b[33m[*] cs2.exe kapandı. Çıkılıyor...\x1b[0m\n",
@@ -1770,4 +1792,5 @@ wasFocused = true
 			time.Sleep(time.Millisecond)
 		}
 	}
+	    cleanupResources(hdc, memhdc, memBitmap, oldBitmap, bgBrush, font, procHandle, themePens...)
 }
