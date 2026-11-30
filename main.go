@@ -1520,7 +1520,6 @@ func listenHotkeys() {
 			playBeep(false)
 			cleanupResources(hdc, memhdc, memBitmap, oldBitmap, bgBrush, font, procHandle, themePens...)
 			os.Exit(0)
-			}
 		}
 		if isKeyPressed(0x24) { // HOME -> Menü Dili Değiştir (TR/EN)
 			toggleMenuLang()
@@ -1534,7 +1533,6 @@ func listenHotkeys() {
 			playBeep(false)
 			cleanupResources(hdc, memhdc, memBitmap, oldBitmap, bgBrush, font, procHandle, themePens...)
 			os.Exit(0)
-			}
 		}
 
 		time.Sleep(50 * time.Millisecond)
@@ -1725,7 +1723,6 @@ var clientDll uintptr
 
 		if isProcessExited(procHandle) {
 			cleanupResources(hdc, procHandle, themePens...)
-			}
 			fmt.Print(consoleText(
 				"\n\x1b[33m[*] cs2.exe kapandı. Çıkılıyor...\x1b[0m\n",
 				"\n\x1b[33m[*] cs2.exe exited. Exiting...\x1b[0m\n",
