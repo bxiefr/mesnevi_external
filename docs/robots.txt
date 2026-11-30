@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://bxiefr.github.io/mesnevi_external/sitemap.xml
