@@ -917,6 +917,57 @@ main:focus {
         transition: none;
     }
 }
+
+/* ---- Skeleton yükleme ---- */
+.skeleton {
+    display: block;
+    max-width: 100%;
+    border-radius: 8px;
+    background: linear-gradient(90deg, var(--card-soft) 0%, var(--border) 50%, var(--card-soft) 100%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s linear infinite;
+}
+
+.skeleton-card:hover {
+    transform: none;
+    border-color: var(--border);
+}
+
+@keyframes shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .skeleton {
+        animation: none;
+    }
+}
+
+/* ---- Mobilde / düşük güçte backdrop-filter kapat ---- */
+@media (max-width: 760px), (prefers-reduced-transparency: reduce) {
+    .topbar,
+    .pill,
+    .btn-lg.secondary,
+    .dl-info,
+    .stat-card,
+    .panel,
+    footer,
+    .modal-backdrop {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+
+    :root[data-theme="dusk"] {
+        --card: rgba(30, 12, 45, 0.84);
+        --bar: rgba(26, 11, 46, 0.94);
+    }
+
+    :root[data-theme="golden"] {
+        --card: rgba(255, 247, 237, 0.9);
+        --bar: rgba(255, 237, 213, 0.95);
+    }
+}
 </style>
 </head>
 <body>
@@ -1067,6 +1118,8 @@ const DICT = {
         dlNeonTitle: "Yeni Özellikleri Dene",
         dlNeonNote: `en güncel · ${NEON_BRANCH}`,
         autoSuffix: " (Otomatik)",
+        themeSystem: "Sistem",
+        themeTime: "Saate göre",
         pageTitle: "MESNEVI External | CS2 Memory & Visualization Engine",
         pageDesc: "mesnevi_external: Go ile geliştirilmiş ultra hafif Win32 GDI arayüzü. Dinamik offset senkronizasyonu ile güncel sürümleri incele ve indir.",
         riskTitle: "Ban Riski Uyarısı",
@@ -1148,6 +1201,8 @@ const DICT = {
         dlNeonTitle: "Try Newest Features",
         dlNeonNote: `latest · ${NEON_BRANCH}`,
         autoSuffix: " (Auto)",
+        themeSystem: "System",
+        themeTime: "By time",
         pageTitle: "MESNEVI External | CS2 Memory & Visualization Engine",
         pageDesc: "mesnevi_external: Ultra-lightweight Win32 GDI overlay interface built with Go. Inspect and download the latest builds with dynamic offset synchronization.",
         riskTitle: "Ban Risk Warning",
@@ -1220,10 +1275,24 @@ function detectLang() {
     return /^tr\b/i.test(browser) ? "tr" : "en";
 }
 
+const THEME_MODES = ["system", "auto", "dusk", "golden"];
+const systemDarkQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+
+function readThemeMode() {
+    const saved = readStorage("theme");
+    return THEME_MODES.includes(saved) ? saved : "system";
+}
+
+function resolveTheme(mode) {
+    if (mode === "dusk" || mode === "golden") return mode;
+    if (mode === "auto") return computeAutoTheme();
+    return systemDarkQuery && !systemDarkQuery.matches ? "golden" : "dusk";
+}
+
 const state = {
     lang: detectLang(),
-    themeMode: readStorage("theme") ? "manual" : "auto",
-    theme: readStorage("theme") || computeAutoTheme(),
+    themeMode: readThemeMode(),
+    theme: resolveTheme(readThemeMode()),
     branches: null,
     branchError: false,
     offsetDate: undefined,
@@ -1390,14 +1459,23 @@ function renderStatic() {
 }
 
 function renderTheme() {
-    if (state.themeMode === "auto") state.theme = computeAutoTheme();
+    state.theme = resolveTheme(state.themeMode);
     document.documentElement.dataset.theme = state.theme;
-    const dusk = state.theme === "dusk";
-    document.getElementById("themeIcon").textContent = dusk ? "🌇" : "🌅";
-    const label = dusk ? t("themeDusk") : t("themeGolden");
-    const fullLabel = state.themeMode === "auto" ? label + t("autoSuffix") : label;
-    document.getElementById("themeLabel").textContent = fullLabel;
-    document.getElementById("themeBtn").setAttribute("aria-label", `${t("themeAriaPrefix")} ${fullLabel}`);
+
+    const icons = { system: "🖥️", auto: "🕒", dusk: "🌇", golden: "🌅" };
+    const labels = {
+        system: t("themeSystem"),
+        auto: t("themeTime"),
+        dusk: t("themeDusk"),
+        golden: t("themeGolden")
+    };
+    const label = labels[state.themeMode];
+    document.getElementById("themeIcon").textContent = icons[state.themeMode];
+    document.getElementById("themeLabel").textContent = label;
+    document.getElementById("themeBtn").setAttribute("aria-label", `${t("themeAriaPrefix")} ${label}`);
+
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", state.theme === "dusk" ? "#1a0b2e" : "#fda4af");
 }
 
 function relativeTime(isoString) {
@@ -1423,13 +1501,28 @@ function renderOffsetRelative() {
 function renderOffset() {
     const target = document.getElementById("offsetValue");
     if (state.offsetDate === undefined) {
-        target.textContent = t("loading");
+        const bar = skeletonBar("min(220px, 70%)", "1.1rem");
+        bar.style.margin = "4px auto";
+        target.replaceChildren(bar, loadingNote(t("loading")));
         renderOffsetRelative();
         return;
     }
     const formatted = state.offsetDate ? formatFullDate(state.offsetDate) : null;
     target.textContent = formatted || t("unknownDate");
     renderOffsetRelative();
+}
+
+function skeletonBar(width, height, radius) {
+    const bar = element("div", "skeleton");
+    bar.style.width = width;
+    bar.style.height = height;
+    if (radius) bar.style.borderRadius = radius;
+    bar.setAttribute("aria-hidden", "true");
+    return bar;
+}
+
+function loadingNote(text) {
+    return element("span", "sr-only", text);
 }
 
 function renderGoVersion() {
@@ -1456,13 +1549,20 @@ function copyHash(button, hash) {
 function renderDlInfo(containerId, branchName) {
     const box = document.getElementById(containerId);
     box.replaceChildren();
+    box.removeAttribute("aria-busy");
 
     if (state.releasesFailed) {
         box.append(element("div", "stale-note", t("fetchError")));
         return;
     }
     if (!state.releases) {
-        box.append(element("div", "", t("releaseLoading")));
+        box.setAttribute("aria-busy", "true");
+        box.append(
+            skeletonBar("75%", "0.9rem"),
+            skeletonBar("55%", "0.8rem"),
+            skeletonBar("100%", "2.6rem", "8px"),
+            loadingNote(t("releaseLoading"))
+        );
         return;
     }
 
@@ -1515,13 +1615,22 @@ function renderDlInfo(containerId, branchName) {
 function renderBranches() {
     const container = document.getElementById("branches");
     container.replaceChildren();
+    container.removeAttribute("aria-busy");
 
     if (state.branchError) {
         container.append(element("div", "notice error", t("fetchError")));
         return;
     }
     if (!state.branches) {
-        container.append(element("div", "notice", t("githubLoading")));
+        container.setAttribute("aria-busy", "true");
+        for (let i = 0; i < 2; i++) {
+            const card = element("div", "branch skeleton-card");
+            const meta = element("div", "branch-meta");
+            meta.append(skeletonBar("150px", "1.1rem"), skeletonBar("260px", "0.8rem"));
+            card.append(meta, skeletonBar("150px", "40px", "999px"));
+            container.append(card);
+        }
+        container.append(loadingNote(t("githubLoading")));
         return;
     }
 
@@ -1657,11 +1766,19 @@ document.getElementById("langBtn").addEventListener("click", () => {
 });
 
 document.getElementById("themeBtn").addEventListener("click", () => {
-    state.themeMode = "manual";
-    state.theme = state.theme === "dusk" ? "golden" : "dusk";
-    writeStorage("theme", state.theme);
+    const index = THEME_MODES.indexOf(state.themeMode);
+    state.themeMode = THEME_MODES[(index + 1) % THEME_MODES.length];
+    writeStorage("theme", state.themeMode);
     renderTheme();
 });
+
+if (systemDarkQuery) {
+    const onSystemChange = () => {
+        if (state.themeMode === "system") renderTheme();
+    };
+    if (systemDarkQuery.addEventListener) systemDarkQuery.addEventListener("change", onSystemChange);
+    else if (systemDarkQuery.addListener) systemDarkQuery.addListener(onSystemChange);
+}
 
 setInterval(() => {
     if (state.themeMode === "auto") renderTheme();
