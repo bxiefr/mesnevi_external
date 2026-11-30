@@ -934,6 +934,120 @@ main:focus {
     }
 }
 
+/* ---- Dosya doğrulama ---- */
+:root[data-theme="dusk"] {
+    --ok: #4ade80;
+}
+
+:root[data-theme="golden"] {
+    --ok: #15803d;
+}
+
+.dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 36px 20px;
+    text-align: center;
+    color: var(--text-muted);
+    font-weight: 600;
+    font-size: 0.92rem;
+    border: 2px dashed var(--border-strong);
+    border-radius: 18px;
+    background: var(--card-soft);
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+}
+
+.dropzone:hover,
+.dropzone.dragover {
+    border-color: var(--accent);
+    background: var(--glow);
+}
+
+.dropzone:focus-within {
+    outline: 3px solid var(--accent-3);
+    outline-offset: 3px;
+}
+
+.dropzone-icon {
+    font-size: 2rem;
+}
+
+.verify-result {
+    max-width: 640px;
+    margin: 18px auto 0;
+}
+
+.verify-result:empty {
+    display: none;
+}
+
+.verify-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px 18px;
+    font-size: 0.85rem;
+    line-height: 1.6;
+    color: var(--text-muted);
+    background: var(--card-soft);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+}
+
+.verify-card.ok {
+    border-color: var(--ok);
+}
+
+.verify-card.bad {
+    border-color: var(--danger);
+}
+
+.verify-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text);
+}
+
+.verify-card.ok .verify-title {
+    color: var(--ok);
+}
+
+.verify-card.bad .verify-title {
+    color: var(--danger);
+}
+
+/* ---- Destek ---- */
+.support-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+    max-width: 760px;
+    margin: 24px auto 0;
+    padding: 16px 22px;
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    background: var(--card-soft);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+}
+
+.footer-links {
+    margin-top: 10px;
+}
+
+.footer-links a {
+    color: var(--accent);
+    font-weight: 700;
+}
+
 /* ---- Skeleton yükleme ---- */
 .skeleton {
     display: block;
@@ -1008,6 +1122,7 @@ main:focus {
         </a>
         <nav class="menu" data-i18n-aria="navLabel">
             <a href="#download" data-i18n="navDownload"></a>
+            <a href="#verify" data-i18n="navVerify"></a>
             <a href="#faq" data-i18n="navFaq"></a>
         </nav>
         <div class="header-nav">
@@ -1062,6 +1177,21 @@ main:focus {
         </div>
     </section>
 
+    <section class="section" id="verify">
+        <div class="panel">
+            <div class="panel-head">
+                <h2 data-i18n="verifyTitle"></h2>
+                <p data-i18n="verifyDesc"></p>
+            </div>
+            <label class="dropzone" id="dropzone" for="verifyInput">
+                <span class="dropzone-icon" aria-hidden="true">🔐</span>
+                <span data-i18n="verifyDrop"></span>
+                <input type="file" id="verifyInput" class="sr-only">
+            </label>
+            <div class="verify-result" id="verifyResult" role="status" aria-live="polite"></div>
+        </div>
+    </section>
+
     <section class="section" id="faq">
         <div class="panel">
             <div class="panel-head">
@@ -1069,6 +1199,10 @@ main:focus {
                 <p data-i18n="faqDesc"></p>
             </div>
             <div class="faq-list" id="faqList"></div>
+            <div class="support-box">
+                <span data-i18n="supportText"></span>
+                <a class="btn" href="https://github.com/bxiefr/mesnevi_external/issues/new/choose" target="_blank" rel="noopener" data-i18n-aria="supportAria"><span aria-hidden="true">🐞</span> <span data-i18n="supportBtn"></span></a>
+            </div>
         </div>
     </section>
 </main>
@@ -1091,6 +1225,7 @@ main:focus {
 
 <footer>
     <p>&copy; 2026 MESNEVI External | CS2 Memory &amp; Visualization Engine</p>
+    <p class="footer-links"><a href="https://github.com/bxiefr/mesnevi_external/issues/new/choose" target="_blank" rel="noopener" data-i18n="footerIssues"></a></p>
 </footer>
 
 <script>
@@ -1136,6 +1271,27 @@ const DICT = {
         autoSuffix: " (Otomatik)",
         themeSystem: "Sistem",
         themeTime: "Saate göre",
+        navVerify: "Doğrula",
+        verifyTitle: "Dosyanı Doğrula",
+        verifyDesc: "İndirdiğin .exe dosyasını buraya bırak. SHA-256 değeri tarayıcında hesaplanır, dosya hiçbir yere yüklenmez.",
+        verifyDrop: "Dosyayı buraya sürükle ya da seçmek için tıkla",
+        verifyComputing: "SHA-256 hesaplanıyor...",
+        verifyWaiting: "Release bilgisi bekleniyor, karşılaştırma birazdan yapılacak...",
+        verifyNoData: "Release bilgisi alınamadı, karşılaştırma yapılamıyor. Aşağıdaki hash'i kendin kontrol et.",
+        verifyOk: "✓ Dosya doğrulandı",
+        verifyOkDetail: "Hash şu release ile birebir eşleşti:",
+        verifyBad: "✗ Eşleşmedi, dosyayı çalıştırma",
+        verifyBadDetail: "Bu sitedeki güncel release'lerin hiçbiriyle eşleşmedi. Eski bir sürüm olabilir ya da dosya değiştirilmiş olabilir.",
+        verifyNameClash: "Dosya adı bir release ile aynı ama hash farklı, dosya değiştirilmiş olabilir.",
+        verifyTooLarge: "Dosya çok büyük (en fazla 256 MB).",
+        verifyUnsupported: "Tarayıcın bu sayfada SHA-256 hesaplayamıyor (HTTPS gerekir).",
+        verifyReadError: "Dosya okunamadı.",
+        verifyFileLabel: "Dosya:",
+        verifyYourHash: "Senin dosyanın SHA-256 değeri",
+        supportText: "Bir hata mı buldun ya da bir önerin mi var?",
+        supportBtn: "GitHub'da bildir",
+        supportAria: "GitHub Issues sayfasında bildir (yeni sekmede açılır)",
+        footerIssues: "Hata bildir / öneri gönder",
         pageTitle: "MESNEVI External | CS2 Memory & Visualization Engine",
         pageDesc: "mesnevi_external: Go ile geliştirilmiş ultra hafif Win32 GDI arayüzü. Dinamik offset senkronizasyonu ile güncel sürümleri incele ve indir.",
         riskTitle: "Ban Riski Uyarısı",
@@ -1168,7 +1324,7 @@ const DICT = {
             },
             {
                 q: "İndirdiğim dosyayı nasıl doğrularım?",
-                a: "İndirme butonunun altında dosyanın SHA-256 değeri yazar. PowerShell'de Get-FileHash .\\dosya_adi.exe -Algorithm SHA256 veya komut satırında certutil -hashfile dosya_adi.exe SHA256 komutuyla kendi dosyanın hash'ini hesapla. İki değer birebir aynı değilse dosyayı çalıştırma."
+                a: "İndirme butonunun altında dosyanın SHA-256 değeri yazar. Dosyayı Doğrula bölümüne bırakırsan karşılaştırmayı site senin yerine yapar, dosya bilgisayarından çıkmaz. Komutla yapmak istersen: PowerShell'de Get-FileHash .\\dosya_adi.exe -Algorithm SHA256 veya komut satırında certutil -hashfile dosya_adi.exe SHA256 komutuyla kendi dosyanın hash'ini hesapla. İki değer birebir aynı değilse dosyayı çalıştırma."
             },
             {
                 q: "Offsetler nasıl güncelleniyor?",
@@ -1219,6 +1375,27 @@ const DICT = {
         autoSuffix: " (Auto)",
         themeSystem: "System",
         themeTime: "By time",
+        navVerify: "Verify",
+        verifyTitle: "Verify Your File",
+        verifyDesc: "Drop the .exe you downloaded here. The SHA-256 is computed in your browser, the file is never uploaded.",
+        verifyDrop: "Drag a file here or click to choose",
+        verifyComputing: "Computing SHA-256...",
+        verifyWaiting: "Waiting for release info, the comparison will run shortly...",
+        verifyNoData: "Release info could not be loaded, so no comparison is possible. Check the hash below yourself.",
+        verifyOk: "✓ File verified",
+        verifyOkDetail: "The hash matches this release exactly:",
+        verifyBad: "✗ No match, do not run this file",
+        verifyBadDetail: "It does not match any current release listed on this site. It may be an older build or the file may have been modified.",
+        verifyNameClash: "The file name matches a release but the hash differs, the file may have been modified.",
+        verifyTooLarge: "File is too large (256 MB max).",
+        verifyUnsupported: "Your browser cannot compute SHA-256 on this page (HTTPS required).",
+        verifyReadError: "Could not read the file.",
+        verifyFileLabel: "File:",
+        verifyYourHash: "SHA-256 of your file",
+        supportText: "Found a bug or have a suggestion?",
+        supportBtn: "Report on GitHub",
+        supportAria: "Report on GitHub Issues (opens in a new tab)",
+        footerIssues: "Report a bug / suggest",
         pageTitle: "MESNEVI External | CS2 Memory & Visualization Engine",
         pageDesc: "mesnevi_external: Ultra-lightweight Win32 GDI overlay interface built with Go. Inspect and download the latest builds with dynamic offset synchronization.",
         riskTitle: "Ban Risk Warning",
@@ -1251,7 +1428,7 @@ const DICT = {
             },
             {
                 q: "How do I verify the file I downloaded?",
-                a: "The SHA-256 of the file is shown under the download button. Compute the hash of your copy with Get-FileHash .\\file_name.exe -Algorithm SHA256 in PowerShell, or certutil -hashfile file_name.exe SHA256 in cmd. If the two values do not match exactly, do not run the file."
+                a: "The SHA-256 of the file is shown under the download button. If you drop the file into the Verify section, the site compares it for you and the file never leaves your computer. To do it by command instead: compute the hash of your copy with Get-FileHash .\\file_name.exe -Algorithm SHA256 in PowerShell, or certutil -hashfile file_name.exe SHA256 in cmd. If the two values do not match exactly, do not run the file."
             },
             {
                 q: "How are offsets updated?",
@@ -1704,6 +1881,7 @@ function renderAll() {
     renderFaq();
     renderOffset();
     renderBranches();
+    renderVerify();
 }
 
 /* ---------- Veri çekme ---------- */
@@ -1760,6 +1938,7 @@ async function loadRepoData() {
     const releasesTask = loadReleases().then(() => {
         renderDownloads();
         renderBranches();
+        renderVerify();
     });
 
     try {
@@ -1831,6 +2010,124 @@ function setupMenuSpy() {
     }, { rootMargin: "-40% 0px -55% 0px" });
 
     document.querySelectorAll("section[id]").forEach(section => spy.observe(section));
+}
+
+let verifyToken = 0;
+const VERIFY_MAX_BYTES = 256 * 1024 * 1024;
+
+async function sha256Hex(file) {
+    if (!(window.crypto && crypto.subtle)) throw new Error("unsupported");
+    const buffer = await file.arrayBuffer();
+    const digest = await crypto.subtle.digest("SHA-256", buffer);
+    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function handleVerifyFile(file) {
+    if (!file) return;
+    const token = ++verifyToken;
+
+    if (file.size > VERIFY_MAX_BYTES) {
+        state.verify = { error: "verifyTooLarge" };
+        renderVerify();
+        return;
+    }
+
+    state.verify = { busy: true };
+    renderVerify();
+
+    let result;
+    try {
+        const hash = await sha256Hex(file);
+        result = { name: file.name, size: file.size, hash };
+    } catch (error) {
+        result = { error: error && error.message === "unsupported" ? "verifyUnsupported" : "verifyReadError" };
+    }
+
+    if (token !== verifyToken) return;
+    state.verify = result;
+    renderVerify();
+}
+
+function renderVerify() {
+    const box = document.getElementById("verifyResult");
+    box.replaceChildren();
+    const result = state.verify;
+    if (!result) return;
+
+    const card = element("div", "verify-card");
+    box.append(card);
+
+    if (result.error) {
+        card.classList.add("bad");
+        card.append(element("div", "verify-title", t(result.error)));
+        return;
+    }
+    if (result.busy) {
+        card.append(element("div", "verify-title", t("verifyComputing")));
+        return;
+    }
+
+    if (state.releases) {
+        const matches = state.releases.filter(release => release.sha && release.sha === result.hash);
+        if (matches.length) {
+            card.classList.add("ok");
+            card.append(element("div", "verify-title", t("verifyOk")), element("div", "", t("verifyOkDetail")));
+            matches.forEach(release => {
+                const parts = [`v${normalizeTag(release.tag)}`];
+                if (release.assetName) parts.push(release.assetName);
+                if (release.prerelease) parts.push(`(${t("tagPre")})`);
+                card.append(element("div", "dl-file", parts.join(" · ")));
+            });
+        } else {
+            card.classList.add("bad");
+            card.append(element("div", "verify-title", t("verifyBad")), element("div", "", t("verifyBadDetail")));
+            const sameName = state.releases.some(release =>
+                release.assetName && release.assetName.toLowerCase() === result.name.toLowerCase());
+            if (sameName) card.append(element("div", "", t("verifyNameClash")));
+        }
+    } else {
+        card.append(element("div", "verify-title", t(state.releasesFailed ? "verifyNoData" : "verifyWaiting")));
+    }
+
+    const fileInfo = [result.name, formatSize(result.size)].filter(Boolean).join(" · ");
+    card.append(element("div", "", `${t("verifyFileLabel")} ${fileInfo}`));
+
+    const head = element("div", "dl-row");
+    head.append(element("span", "hash-label", t("verifyYourHash")));
+    const button = element("button", "copy-btn", t("copy"));
+    button.type = "button";
+    button.setAttribute("aria-label", t("copyAria"));
+    button.addEventListener("click", () => copyHash(button, result.hash));
+    head.append(button);
+    card.append(head, element("div", "hash", result.hash));
+}
+
+function setupVerify() {
+    const zone = document.getElementById("dropzone");
+    const input = document.getElementById("verifyInput");
+
+    input.addEventListener("change", () => {
+        const file = input.files && input.files[0];
+        input.value = "";
+        handleVerifyFile(file);
+    });
+
+    ["dragenter", "dragover"].forEach(type => {
+        zone.addEventListener(type, event => {
+            event.preventDefault();
+            zone.classList.add("dragover");
+        });
+    });
+    ["dragleave", "drop"].forEach(type => {
+        zone.addEventListener(type, event => {
+            event.preventDefault();
+            zone.classList.remove("dragover");
+        });
+    });
+    zone.addEventListener("drop", event => {
+        const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+        handleVerifyFile(file);
+    });
 }
 
 function setupBackToTop() {
@@ -1926,6 +2223,7 @@ function setupRiskModal() {
 
 renderAll();
 setupRiskModal();
+setupVerify();
 setupBackToTop();
 setInterval(renderOffsetRelative, 60 * 1000);
 setupReveal();
