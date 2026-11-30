@@ -692,6 +692,100 @@ footer {
     transform: none;
 }
 
+/* ---- Erişilebilirlik ---- */
+.skip-link {
+    position: absolute;
+    left: 16px;
+    top: -70px;
+    z-index: 200;
+    background: var(--accent-2);
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 0.88rem;
+    text-decoration: none;
+    transition: top 0.2s;
+}
+
+.skip-link:focus {
+    top: 12px;
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible {
+    outline: 3px solid var(--accent-3);
+    outline-offset: 3px;
+}
+
+main:focus {
+    outline: none;
+}
+
+.stat-sub {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--accent);
+}
+
+.stat-sub:empty {
+    display: none;
+}
+
+.to-top {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 30;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 1px solid var(--border-strong);
+    cursor: pointer;
+    color: #fff;
+    font-size: 1.3rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent-3), var(--accent-2));
+    box-shadow: 0 10px 26px var(--glow);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(12px);
+    transition: opacity 0.25s, transform 0.25s, visibility 0.25s;
+}
+
+.to-top.visible {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+}
+
+.to-top.visible:hover {
+    transform: translateY(-3px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    .to-top {
+        transition: none;
+    }
+}
+
 /* ---- Ban riski uyarı penceresi ---- */
 .modal-backdrop {
     position: fixed;
@@ -827,7 +921,9 @@ footer {
 </head>
 <body>
 
-<div class="scenery">
+<a class="skip-link" href="#main" data-i18n="skipLink"></a>
+
+<div class="scenery" aria-hidden="true">
     <div class="stars"></div>
     <div class="sun-haze"></div>
     <div class="sun"></div>
@@ -843,33 +939,33 @@ footer {
             <div class="brand-logo">M</div>
             <div class="brand-name">MESNEVI External</div>
         </a>
-        <nav class="menu">
+        <nav class="menu" data-i18n-aria="navLabel">
             <a href="#download" data-i18n="navDownload"></a>
             <a href="#faq" data-i18n="navFaq"></a>
         </nav>
         <div class="header-nav">
-            <button class="pill" id="langBtn" type="button">🌐 <span id="langLabel">EN</span></button>
-            <button class="pill" id="themeBtn" type="button"><span id="themeIcon">🌅</span> <span id="themeLabel"></span></button>
-            <a class="pill" href="https://github.com/bxiefr/mesnevi_external" target="_blank" rel="noopener">⚡ GitHub</a>
+            <button class="pill" id="langBtn" type="button"><span aria-hidden="true">🌐</span> <span id="langLabel">EN</span></button>
+            <button class="pill" id="themeBtn" type="button"><span id="themeIcon" aria-hidden="true">🌅</span> <span id="themeLabel"></span></button>
+            <a class="pill" href="https://github.com/bxiefr/mesnevi_external" target="_blank" rel="noopener" data-i18n-aria="githubAria"><span aria-hidden="true">⚡</span> GitHub</a>
         </div>
     </div>
 </header>
 
-<main>
+<main id="main" tabindex="-1">
     <section class="hero">
         <h1 data-i18n="heroTitle"></h1>
         <p data-i18n="heroDesc"></p>
         <div class="hero-actions">
             <div class="dl-col">
                 <a class="btn-lg primary" id="downloadMain" target="_blank" rel="noopener">
-                    <span>⬇️</span>
+                    <span aria-hidden="true">⬇️</span>
                     <span><span data-i18n="dlMainTitle"></span><br><small data-i18n="dlMainNote"></small></span>
                 </a>
                 <div class="dl-info" id="infoMain"></div>
             </div>
             <div class="dl-col">
                 <a class="btn-lg secondary" id="downloadNeon" target="_blank" rel="noopener">
-                    <span>✨</span>
+                    <span aria-hidden="true">✨</span>
                     <span><span data-i18n="dlNeonTitle"></span><br><small data-i18n="dlNeonNote"></small></span>
                 </a>
                 <div class="dl-info" id="infoNeon"></div>
@@ -880,6 +976,7 @@ footer {
     <div class="stats-grid">
         <div class="stat-card">
             <div class="stat-value" id="offsetValue"></div>
+            <div class="stat-sub" id="offsetRel"></div>
             <div class="stat-label" data-i18n="statOffset"></div>
         </div>
         <div class="stat-card">
@@ -908,6 +1005,10 @@ footer {
         </div>
     </section>
 </main>
+
+<button type="button" class="to-top" id="toTop" data-i18n-aria="toTopLabel"><span aria-hidden="true">↑</span></button>
+
+<div class="sr-only" id="srStatus" role="status" aria-live="polite"></div>
 
 <div class="modal-backdrop" id="riskModal" role="alertdialog" aria-modal="true" aria-labelledby="riskTitle" aria-describedby="riskText" hidden>
     <div class="modal">
@@ -972,6 +1073,13 @@ const DICT = {
         riskText: "Bu yazılımın kullanımı Valve kurallarına aykırıdır. Hesabın VAC veya başka bir sistem tarafından kalıcı olarak banlanabilir. Hiçbir yazılım tamamen risksiz değildir ve tüm sorumluluk sana aittir.",
         riskCancel: "Vazgeç",
         riskAccept: "Kabul ediyorum, indir",
+        skipLink: "Ana içeriğe geç",
+        navLabel: "Ana menü",
+        langAria: "Dili İngilizce yap",
+        themeAriaPrefix: "Temayı değiştir, şu anki tema:",
+        githubAria: "GitHub deposu (yeni sekmede açılır)",
+        toTopLabel: "Sayfanın başına dön",
+        copyAria: "SHA-256 değerini kopyala",
         copy: "Kopyala",
         copied: "Kopyalandı ✓",
         sizeLabel: "Boyut",
@@ -1046,6 +1154,13 @@ const DICT = {
         riskText: "Using this software violates Valve's rules. Your account may be permanently banned by VAC or another system. No software is completely risk-free and all responsibility is yours.",
         riskCancel: "Cancel",
         riskAccept: "I accept, download",
+        skipLink: "Skip to main content",
+        navLabel: "Main menu",
+        langAria: "Switch language to Turkish",
+        themeAriaPrefix: "Change theme, current theme:",
+        githubAria: "GitHub repository (opens in a new tab)",
+        toTopLabel: "Back to top",
+        copyAria: "Copy SHA-256 value",
         copy: "Copy",
         copied: "Copied ✓",
         sizeLabel: "Size",
@@ -1267,7 +1382,11 @@ function renderStatic() {
     document.querySelectorAll("[data-i18n]").forEach(node => {
         node.textContent = t(node.dataset.i18n);
     });
+    document.querySelectorAll("[data-i18n-aria]").forEach(node => {
+        node.setAttribute("aria-label", t(node.dataset.i18nAria));
+    });
     document.getElementById("langLabel").textContent = state.lang === "tr" ? "EN" : "TR";
+    document.getElementById("langBtn").setAttribute("aria-label", t("langAria"));
 }
 
 function renderTheme() {
@@ -1276,17 +1395,41 @@ function renderTheme() {
     const dusk = state.theme === "dusk";
     document.getElementById("themeIcon").textContent = dusk ? "🌇" : "🌅";
     const label = dusk ? t("themeDusk") : t("themeGolden");
-    document.getElementById("themeLabel").textContent = state.themeMode === "auto" ? label + t("autoSuffix") : label;
+    const fullLabel = state.themeMode === "auto" ? label + t("autoSuffix") : label;
+    document.getElementById("themeLabel").textContent = fullLabel;
+    document.getElementById("themeBtn").setAttribute("aria-label", `${t("themeAriaPrefix")} ${fullLabel}`);
+}
+
+function relativeTime(isoString) {
+    const date = new Date(isoString);
+    if (Number.isNaN(date.getTime())) return null;
+    const seconds = Math.round((date.getTime() - Date.now()) / 1000);
+    const abs = Math.abs(seconds);
+    const rtf = new Intl.RelativeTimeFormat(t("locale"), { numeric: "auto" });
+    if (abs < 60) return rtf.format(0, "second");
+    if (abs < 3600) return rtf.format(Math.round(seconds / 60), "minute");
+    if (abs < 86400) return rtf.format(Math.round(seconds / 3600), "hour");
+    if (abs < 2592000) return rtf.format(Math.round(seconds / 86400), "day");
+    if (abs < 31536000) return rtf.format(Math.round(seconds / 2592000), "month");
+    return rtf.format(Math.round(seconds / 31536000), "year");
+}
+
+function renderOffsetRelative() {
+    const target = document.getElementById("offsetRel");
+    const relative = state.offsetDate ? relativeTime(state.offsetDate) : null;
+    target.textContent = relative || "";
 }
 
 function renderOffset() {
     const target = document.getElementById("offsetValue");
     if (state.offsetDate === undefined) {
         target.textContent = t("loading");
+        renderOffsetRelative();
         return;
     }
     const formatted = state.offsetDate ? formatFullDate(state.offsetDate) : null;
     target.textContent = formatted || t("unknownDate");
+    renderOffsetRelative();
 }
 
 function renderGoVersion() {
@@ -1298,7 +1441,12 @@ function renderGoVersion() {
 function copyHash(button, hash) {
     const done = () => {
         button.textContent = t("copied");
-        setTimeout(() => { button.textContent = t("copy"); }, 1500);
+        const status = document.getElementById("srStatus");
+        status.textContent = t("copied");
+        setTimeout(() => {
+            button.textContent = t("copy");
+            status.textContent = "";
+        }, 1500);
     };
     try {
         navigator.clipboard.writeText(hash).then(done, () => {});
@@ -1344,6 +1492,7 @@ function renderDlInfo(containerId, branchName) {
         head.append(element("span", "hash-label", "SHA-256"));
         const button = element("button", "copy-btn", t("copy"));
         button.type = "button";
+        button.setAttribute("aria-label", t("copyAria"));
         button.addEventListener("click", () => copyHash(button, release.sha));
         head.append(button);
         box.append(head, element("div", "hash", release.sha));
@@ -1379,7 +1528,10 @@ function renderBranches() {
     state.branches.forEach(branch => {
         const card = element("div", "branch");
         const meta = element("div", "branch-meta");
-        const title = element("div", "branch-title", `🌿 ${branch.name}`);
+        const title = element("div", "branch-title");
+        const leaf = element("span", "", "🌿");
+        leaf.setAttribute("aria-hidden", "true");
+        title.append(leaf, document.createTextNode(` ${branch.name}`));
         if (branch.name === DEFAULT_BRANCH) title.append(element("span", "tag", t("tagDefault")));
         const release = releaseFor(branch.name);
         if (release && release.prerelease) title.append(element("span", "tag pre", t("tagPre")));
@@ -1391,7 +1543,9 @@ function renderBranches() {
         link.href = `https://github.com/${OWNER}/${REPO}/tree/${encodeURIComponent(branch.name)}`;
         link.target = "_blank";
         link.rel = "noopener";
-        link.append(element("span", "", "📦"), document.createTextNode(` ${t("inspectDownload")}`));
+        const box = element("span", "", "📦");
+        box.setAttribute("aria-hidden", "true");
+        link.append(box, document.createTextNode(` ${t("inspectDownload")}`));
 
         card.append(meta, link);
         container.append(card);
@@ -1535,12 +1689,40 @@ function setupMenuSpy() {
         entries.forEach(entry => {
             if (!entry.isIntersecting) return;
             links.forEach(link => {
-                link.classList.toggle("active", link.getAttribute("href") === `#${entry.target.id}`);
+                const active = link.getAttribute("href") === `#${entry.target.id}`;
+                link.classList.toggle("active", active);
+                if (active) link.setAttribute("aria-current", "location");
+                else link.removeAttribute("aria-current");
             });
         });
     }, { rootMargin: "-40% 0px -55% 0px" });
 
     document.querySelectorAll("section[id]").forEach(section => spy.observe(section));
+}
+
+function setupBackToTop() {
+    const button = document.getElementById("toTop");
+    let ticking = false;
+
+    const update = () => {
+        button.classList.toggle("visible", window.scrollY > 600);
+        ticking = false;
+    };
+
+    window.addEventListener("scroll", () => {
+        if (!ticking) {
+            ticking = true;
+            requestAnimationFrame(update);
+        }
+    }, { passive: true });
+
+    button.addEventListener("click", () => {
+        window.scrollTo({ top: 0 });
+        const brand = document.querySelector(".brand");
+        if (brand) brand.focus({ preventScroll: true });
+    });
+
+    update();
 }
 
 function setupRiskModal() {
@@ -1611,6 +1793,8 @@ function setupRiskModal() {
 
 renderAll();
 setupRiskModal();
+setupBackToTop();
+setInterval(renderOffsetRelative, 60 * 1000);
 setupReveal();
 setupMenuSpy();
 loadRepoData();
