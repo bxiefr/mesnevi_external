@@ -1,7 +1,12 @@
-name: Build MESNEVI next
+name: Build MESNEVI
 
 on:
   workflow_dispatch:
+    inputs:
+      prerelease:
+        description: "Pre-release olarak yayinla"
+        type: boolean
+        default: false
   push:
     branches: [ "cli" ]
 
@@ -17,10 +22,11 @@ jobs:
     runs-on: windows-latest
 
     steps:
-    - name: Checkout
+    - name: Checkout ${{ env.TARGET_BRANCH }}
       uses: actions/checkout@v4
       with:
         ref: ${{ env.TARGET_BRANCH }}
+        fetch-depth: 10
 
     - name: Setup Go
       uses: actions/setup-go@v5
@@ -43,6 +49,8 @@ jobs:
         $now = (Get-Date).AddHours(3)
         echo "DATETIME=$($now.ToString('yyyy-MM-dd HH:mm'))" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
         echo "BUILDSTAMP=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+        $goVer = (go version) -replace '^go version go([\d.]+).*$', '$1'
+        echo "GOVER=$goVer" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       shell: pwsh
 
     - name: Build Windows Executable
@@ -60,26 +68,65 @@ jobs:
       run: objdump -p mesnevi.exe | Select-String "DLL Name"
       shell: pwsh
 
-    - name: Prepare Release Folder
+    - name: Prepare Release Files (rename + SHA-256)
       run: |
-        mkdir release_folder
-        copy mesnevi.exe release_folder\
+        $name = "mesnevi_external_v${{ env.VERSION }}.exe"
+        New-Item -ItemType Directory -Force release_folder | Out-Null
+        Move-Item mesnevi.exe "release_folder/$name"
+
+        $hash = (Get-FileHash "release_folder/$name" -Algorithm SHA256).Hash.ToLower()
+        # sha256sum uyumlu format: "<hash> *<dosya>"
+        [IO.File]::WriteAllText("release_folder/$name.sha256", "$hash *$name`n", (New-Object Text.UTF8Encoding $false))
+
+        echo "ASSET_NAME=$name" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+        echo "SHA256=$hash" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+        Write-Host "SHA-256: $hash"
       shell: pwsh
 
     - name: Create GitHub Release
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        PRERELEASE: ${{ inputs.prerelease }}
       run: |
-        $releaseBody = @"
-        ### Build Details
-        - **Build Time:** ${{ env.DATETIME }}
-        - **Source Branch:** ${{ env.TARGET_BRANCH }}
-        - BuildStamp: ${{ env.BUILDSTAMP }}
-        "@
+        [Console]::OutputEncoding = [Text.Encoding]::UTF8
+        $tag = "${{ env.VERSION }}"
+        $isPre = ($env:PRERELEASE -eq "true")
 
-        gh release delete "${{ env.VERSION }}" --yes 2>$null
-        git push origin --delete "${{ env.VERSION }}" 2>$null
+        # Release notlari (site bu basliklari parse eder: Build Details / SHA-256 / Changelog)
+        $changelog = @(git log -5 --no-merges --pretty=format:"- %s")
+        if ($changelog.Count -eq 0) { $changelog = @("- Initial build") }
+
+        $lines = @(
+          '### Build Details',
+          "- **Version:** v$tag",
+          "- **Build Time:** ${{ env.DATETIME }}",
+          "- **Source Branch:** ${{ env.TARGET_BRANCH }}",
+          "- **Go:** ${{ env.GOVER }}",
+          "- **BuildStamp:** ${{ env.BUILDSTAMP }}",
+          '',
+          '### SHA-256',
+          ('`' + $env:SHA256 + '`'),
+          '',
+          '### Changelog'
+        ) + $changelog
+        [IO.File]::WriteAllLines("notes.md", $lines, (New-Object Text.UTF8Encoding $false))
+
+        # Ayni tag varsa sil (tag dahil)
+        gh release delete $tag --yes --cleanup-tag 2>$null
         $global:LASTEXITCODE = 0
 
-        gh release create "${{ env.VERSION }}" --title "Release v${{ env.VERSION }} (${{ env.TARGET_BRANCH }})" --notes "$releaseBody" release_folder/mesnevi.exe
+        $title = "MESNEVI External v$tag"
+        if ($isPre) { $title += " (Pre-release)" }
+
+        $ghArgs = @(
+          "release", "create", $tag,
+          "--title", $title,
+          "--notes-file", "notes.md",
+          "--target", "${{ env.TARGET_BRANCH }}"
+        )
+        if ($isPre) { $ghArgs += "--prerelease" }
+        $ghArgs += "release_folder/$($env:ASSET_NAME)"
+        $ghArgs += "release_folder/$($env:ASSET_NAME).sha256"
+
+        gh @ghArgs
       shell: pwsh
