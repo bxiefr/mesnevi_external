@@ -300,13 +300,23 @@ body {
 .hero-actions {
     display: flex;
     justify-content: center;
-    gap: 14px;
+    align-items: flex-start;
+    gap: 24px 20px;
     flex-wrap: wrap;
+}
+
+.dl-col {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    width: min(100%, 400px);
 }
 
 .btn-lg {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 10px;
     padding: 16px 32px;
     border-radius: 999px;
@@ -341,6 +351,86 @@ body {
     font-weight: 600;
     font-size: 0.75rem;
     opacity: 0.85;
+}
+
+/* ---- Release bilgi kutusu (butonun altı) ---- */
+.dl-info {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 14px;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    text-align: left;
+    backdrop-filter: blur(12px);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.dl-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px 10px;
+    flex-wrap: wrap;
+    line-height: 1.5;
+}
+
+.dl-file {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.74rem;
+    color: var(--text);
+    word-break: break-all;
+}
+
+.hash-label {
+    font-weight: 700;
+    color: var(--text);
+}
+
+.hash {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--text);
+    word-break: break-all;
+    line-height: 1.5;
+    background: var(--card-soft);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 8px;
+}
+
+.copy-btn {
+    cursor: pointer;
+    color: var(--text);
+    background: var(--card-soft);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 3px 12px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    transition: border-color 0.2s;
+}
+
+.copy-btn:hover {
+    border-color: var(--border-strong);
+}
+
+.changelog summary {
+    cursor: pointer;
+    font-weight: 700;
+    color: var(--text);
+}
+
+.changelog ul {
+    margin: 6px 0 0 18px;
+    line-height: 1.6;
+}
+
+.stale-note {
+    color: var(--danger);
+    font-size: 0.72rem;
 }
 
 .stats-grid {
@@ -472,6 +562,16 @@ body {
 :root[data-theme="golden"] .tag {
     color: var(--accent);
     border-color: var(--accent);
+}
+
+.tag.pre {
+    color: var(--accent-2);
+    border-color: var(--accent-2);
+}
+
+:root[data-theme="golden"] .tag.pre {
+    color: var(--accent-2);
+    border-color: var(--accent-2);
 }
 
 .branch-time {
@@ -653,14 +753,20 @@ footer {
         <h1 data-i18n="heroTitle"></h1>
         <p data-i18n="heroDesc"></p>
         <div class="hero-actions">
-            <a class="btn-lg primary" id="downloadMain" target="_blank" rel="noopener">
-                <span>⬇️</span>
-                <span><span data-i18n="dlMainTitle"></span><br><small data-i18n="dlMainNote"></small></span>
-            </a>
-            <a class="btn-lg secondary" id="downloadNeon" target="_blank" rel="noopener">
-                <span>✨</span>
-                <span><span data-i18n="dlNeonTitle"></span><br><small data-i18n="dlNeonNote"></small></span>
-            </a>
+            <div class="dl-col">
+                <a class="btn-lg primary" id="downloadMain" target="_blank" rel="noopener">
+                    <span>⬇️</span>
+                    <span><span data-i18n="dlMainTitle"></span><br><small data-i18n="dlMainNote"></small></span>
+                </a>
+                <div class="dl-info" id="infoMain"></div>
+            </div>
+            <div class="dl-col">
+                <a class="btn-lg secondary" id="downloadNeon" target="_blank" rel="noopener">
+                    <span>✨</span>
+                    <span><span data-i18n="dlNeonTitle"></span><br><small data-i18n="dlNeonNote"></small></span>
+                </a>
+                <div class="dl-info" id="infoNeon"></div>
+            </div>
         </div>
     </section>
 
@@ -670,7 +776,7 @@ footer {
             <div class="stat-label" data-i18n="statOffset"></div>
         </div>
         <div class="stat-card">
-            <div class="stat-value">Go 1.27.3</div>
+            <div class="stat-value" id="goValue">—</div>
             <div class="stat-label" data-i18n="statEngine"></div>
         </div>
     </div>
@@ -711,6 +817,7 @@ const API = `https://api.github.com/repos/${OWNER}/${REPO}`;
 const STATUS_BRANCH = "cli";
 const STATUS_PATH = "docs/status.json";
 const STATUS_URL = `https://raw.githubusercontent.com/${OWNER}/${REPO}/${STATUS_BRANCH}/${STATUS_PATH}`;
+const RELEASES_CACHE_KEY = "releases_cache_v1";
 const zipUrl = branch => `https://github.com/${OWNER}/${REPO}/archive/refs/heads/${encodeURIComponent(branch)}.zip`;
 
 const DICT = {
@@ -727,6 +834,7 @@ const DICT = {
         buildsDesc: "CI/CD otomasyonu tarafından güncellenen aktif dallar (branches):",
         githubLoading: "GitHub verileri çekiliyor...",
         tagDefault: "Varsayılan",
+        tagPre: "Ön Sürüm",
         lastUpdate: "Son Güncelleme:",
         inspectDownload: "İncele & İndir",
         unknownDate: "Bilinmiyor",
@@ -738,12 +846,26 @@ const DICT = {
         dlNeonTitle: "Yeni Özellikleri Dene",
         dlNeonNote: `en güncel · ${NEON_BRANCH}`,
         autoSuffix: " (Otomatik)",
+        copy: "Kopyala",
+        copied: "Kopyalandı ✓",
+        sizeLabel: "Boyut",
+        downloadsLabel: "indirme",
+        publishedLabel: "Yayın:",
+        changelogTitle: "Son değişiklikler",
+        releaseLoading: "Release bilgisi yükleniyor...",
+        noRelease: "Bu sürüm için release bulunamadı, buton zip olarak indirir.",
+        noHash: "Bu release için SHA-256 bulunamadı.",
+        staleNote: "GitHub'a ulaşılamadı, son bilinen veri gösteriliyor.",
         faqTitle: "SIKÇA SORULAN SORULAR",
         faqDesc: "Merak edilenler ve kısa cevapları",
         faq: [
             {
                 q: "Nasıl kullanılır?",
                 a: "Güncel branch'i GitHub sayfasından indir, Counter-Strike 2'yi başlat ve uygulamayı çalıştır. Özellikleri F1-F10 tuşlarıyla açıp kapatabilir, END tuşuyla uygulamayı kapatabilirsin."
+            },
+            {
+                q: "İndirdiğim dosyayı nasıl doğrularım?",
+                a: "İndirme butonunun altında dosyanın SHA-256 değeri yazar. PowerShell'de Get-FileHash .\\dosya_adi.exe -Algorithm SHA256 veya komut satırında certutil -hashfile dosya_adi.exe SHA256 komutuyla kendi dosyanın hash'ini hesapla. İki değer birebir aynı değilse dosyayı çalıştırma."
             },
             {
                 q: "Offsetler nasıl güncelleniyor?",
@@ -780,6 +902,7 @@ const DICT = {
         buildsDesc: "Active branches updated automatically via CI/CD pipelines:",
         githubLoading: "Fetching GitHub repository data...",
         tagDefault: "Default",
+        tagPre: "Pre-release",
         lastUpdate: "Last Update:",
         inspectDownload: "Inspect & Download",
         unknownDate: "Unknown",
@@ -791,12 +914,26 @@ const DICT = {
         dlNeonTitle: "Try Newest Features",
         dlNeonNote: `latest · ${NEON_BRANCH}`,
         autoSuffix: " (Auto)",
+        copy: "Copy",
+        copied: "Copied ✓",
+        sizeLabel: "Size",
+        downloadsLabel: "downloads",
+        publishedLabel: "Published:",
+        changelogTitle: "Recent changes",
+        releaseLoading: "Loading release info...",
+        noRelease: "No release found for this version, the button downloads a zip.",
+        noHash: "No SHA-256 found for this release.",
+        staleNote: "Could not reach GitHub, showing last known data.",
         faqTitle: "FREQUENTLY ASKED QUESTIONS",
         faqDesc: "Common questions with short answers",
         faq: [
             {
                 q: "How do I use it?",
                 a: "Download the current branch from the GitHub page, launch Counter-Strike 2, then run the application. Toggle features with F1-F10 and close the application with the END key."
+            },
+            {
+                q: "How do I verify the file I downloaded?",
+                a: "The SHA-256 of the file is shown under the download button. Compute the hash of your copy with Get-FileHash .\\file_name.exe -Algorithm SHA256 in PowerShell, or certutil -hashfile file_name.exe SHA256 in cmd. If the two values do not match exactly, do not run the file."
             },
             {
                 q: "How are offsets updated?",
@@ -833,7 +970,10 @@ const state = {
     theme: readStorage("theme") || computeAutoTheme(),
     branches: null,
     branchError: false,
-    offsetDate: undefined
+    offsetDate: undefined,
+    releases: null,
+    releasesFailed: false,
+    releasesStale: false
 };
 
 function readStorage(key) {
@@ -864,12 +1004,103 @@ function formatFullDate(isoString) {
     }).format(date);
 }
 
+function formatShortDate(isoString) {
+    const date = new Date(isoString);
+    if (Number.isNaN(date.getTime())) return null;
+    return new Intl.DateTimeFormat(t("locale"), {
+        timeZone: TIME_ZONE,
+        dateStyle: "medium"
+    }).format(date);
+}
+
+function formatSize(bytes) {
+    if (typeof bytes !== "number" || bytes <= 0) return null;
+    if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
 function element(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
     if (text !== undefined) node.textContent = text;
     return node;
 }
+
+/* ---------- Release verisi ---------- */
+
+const isSha = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+const normalizeTag = value => String(value || "").trim().toLowerCase().replace(/^v/, "");
+const safeUrl = value => (typeof value === "string" && value.startsWith("https://github.com/")) ? value : null;
+
+function parseRelease(release) {
+    const asset = (release.assets || []).find(item => /\.exe$/i.test(item.name));
+    const body = release.body || "";
+
+    let sha = null;
+    if (asset && typeof asset.digest === "string") {
+        sha = asset.digest.replace(/^sha256:/i, "").toLowerCase();
+    }
+    if (!isSha(sha)) {
+        const match = body.match(/SHA-?256[\s\S]*?\b([a-fA-F0-9]{64})\b/);
+        sha = match ? match[1].toLowerCase() : null;
+    }
+
+    const goMatch = body.match(/\*\*Go:\*\*\s*v?([\d.]+)/i);
+
+    const lines = body.split(/\r?\n/);
+    const start = lines.findIndex(line => /^#+\s*(changelog|değişiklikler)/i.test(line.trim()));
+    const changelog = [];
+    if (start >= 0) {
+        for (let i = start + 1; i < lines.length && changelog.length < 5; i++) {
+            const line = lines[i].trim();
+            if (/^#/.test(line)) break;
+            if (/^[-*]\s+/.test(line)) changelog.push(line.replace(/^[-*]\s+/, "").slice(0, 200));
+        }
+    }
+
+    return {
+        tag: release.tag_name,
+        prerelease: Boolean(release.prerelease),
+        published: release.published_at || null,
+        assetName: asset ? asset.name : null,
+        assetUrl: asset ? safeUrl(asset.browser_download_url) : null,
+        size: asset ? asset.size : null,
+        downloads: asset ? asset.download_count : null,
+        sha: isSha(sha) ? sha : null,
+        go: goMatch ? goMatch[1] : null,
+        changelog
+    };
+}
+
+function releaseFor(branchName) {
+    if (!state.releases) return null;
+    const wanted = normalizeTag(branchName);
+    return state.releases.find(release => normalizeTag(release.tag) === wanted) || null;
+}
+
+async function loadReleases() {
+    try {
+        const list = await fetchJson(`${API}/releases?per_page=20`);
+        state.releases = list.filter(release => !release.draft).map(parseRelease);
+        state.releasesFailed = false;
+        state.releasesStale = false;
+        writeStorage(RELEASES_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), data: state.releases }));
+    } catch {
+        try {
+            const cached = JSON.parse(readStorage(RELEASES_CACHE_KEY) || "null");
+            if (cached && Array.isArray(cached.data)) {
+                state.releases = cached.data;
+                state.releasesStale = true;
+                state.releasesFailed = false;
+                return;
+            }
+        } catch {}
+        state.releases = null;
+        state.releasesFailed = true;
+    }
+}
+
+/* ---------- Render ---------- */
 
 function renderStatic() {
     document.documentElement.lang = state.lang;
@@ -898,6 +1129,80 @@ function renderOffset() {
     target.textContent = formatted || t("unknownDate");
 }
 
+function renderGoVersion() {
+    const target = document.getElementById("goValue");
+    const release = releaseFor(DEFAULT_BRANCH) || (state.releases || []).find(item => item.go) || null;
+    target.textContent = release && release.go ? `Go ${release.go}` : "—";
+}
+
+function copyHash(button, hash) {
+    const done = () => {
+        button.textContent = t("copied");
+        setTimeout(() => { button.textContent = t("copy"); }, 1500);
+    };
+    try {
+        navigator.clipboard.writeText(hash).then(done, () => {});
+    } catch {}
+}
+
+function renderDlInfo(containerId, branchName) {
+    const box = document.getElementById(containerId);
+    box.replaceChildren();
+
+    if (state.releasesFailed) {
+        box.append(element("div", "stale-note", t("fetchError")));
+        return;
+    }
+    if (!state.releases) {
+        box.append(element("div", "", t("releaseLoading")));
+        return;
+    }
+
+    const release = releaseFor(branchName);
+    if (!release || !release.assetName) {
+        box.append(element("div", "", t("noRelease")));
+        return;
+    }
+
+    const fileRow = element("div", "dl-row");
+    fileRow.append(element("span", "dl-file", release.assetName));
+    if (release.prerelease) fileRow.append(element("span", "tag pre", t("tagPre")));
+    box.append(fileRow);
+
+    const parts = [];
+    const size = formatSize(release.size);
+    if (size) parts.push(`${t("sizeLabel")}: ${size}`);
+    if (typeof release.downloads === "number") {
+        parts.push(`${release.downloads.toLocaleString(t("locale"))} ${t("downloadsLabel")}`);
+    }
+    const published = release.published ? formatShortDate(release.published) : null;
+    if (published) parts.push(`${t("publishedLabel")} ${published}`);
+    if (parts.length) box.append(element("div", "", parts.join(" · ")));
+
+    if (release.sha) {
+        const head = element("div", "dl-row");
+        head.append(element("span", "hash-label", "SHA-256"));
+        const button = element("button", "copy-btn", t("copy"));
+        button.type = "button";
+        button.addEventListener("click", () => copyHash(button, release.sha));
+        head.append(button);
+        box.append(head, element("div", "hash", release.sha));
+    } else {
+        box.append(element("div", "stale-note", t("noHash")));
+    }
+
+    if (release.changelog.length) {
+        const details = element("details", "changelog");
+        details.append(element("summary", "", t("changelogTitle")));
+        const list = element("ul");
+        release.changelog.forEach(item => list.append(element("li", "", item)));
+        details.append(list);
+        box.append(details);
+    }
+
+    if (state.releasesStale) box.append(element("div", "stale-note", t("staleNote")));
+}
+
 function renderBranches() {
     const container = document.getElementById("branches");
     container.replaceChildren();
@@ -916,6 +1221,8 @@ function renderBranches() {
         const meta = element("div", "branch-meta");
         const title = element("div", "branch-title", `🌿 ${branch.name}`);
         if (branch.name === DEFAULT_BRANCH) title.append(element("span", "tag", t("tagDefault")));
+        const release = releaseFor(branch.name);
+        if (release && release.prerelease) title.append(element("span", "tag pre", t("tagPre")));
 
         const formatted = branch.date ? formatFullDate(branch.date) : null;
         meta.append(title, element("div", "branch-time", `${t("lastUpdate")} ${formatted || t("unknownDate")}`));
@@ -941,19 +1248,26 @@ function renderFaq() {
     });
 }
 
-function renderDownloadLinks() {
-    document.getElementById("downloadMain").href = zipUrl(DEFAULT_BRANCH);
-    document.getElementById("downloadNeon").href = zipUrl(NEON_BRANCH);
+function renderDownloads() {
+    const main = releaseFor(DEFAULT_BRANCH);
+    const neon = releaseFor(NEON_BRANCH);
+    document.getElementById("downloadMain").href = (main && main.assetUrl) || zipUrl(DEFAULT_BRANCH);
+    document.getElementById("downloadNeon").href = (neon && neon.assetUrl) || zipUrl(NEON_BRANCH);
+    renderDlInfo("infoMain", DEFAULT_BRANCH);
+    renderDlInfo("infoNeon", NEON_BRANCH);
+    renderGoVersion();
 }
 
 function renderAll() {
     renderStatic();
     renderTheme();
-    renderDownloadLinks();
+    renderDownloads();
     renderFaq();
     renderOffset();
     renderBranches();
 }
+
+/* ---------- Veri çekme ---------- */
 
 async function fetchJson(url) {
     const response = await fetch(url, { headers: { Accept: "application/vnd.github+json" } });
@@ -1004,6 +1318,11 @@ async function loadOffsetFromApi() {
 }
 
 async function loadRepoData() {
+    const releasesTask = loadReleases().then(() => {
+        renderDownloads();
+        renderBranches();
+    });
+
     try {
         await loadFromStatusFile();
     } catch {
@@ -1011,6 +1330,7 @@ async function loadRepoData() {
     }
     renderBranches();
     renderOffset();
+    await releasesTask;
 }
 
 document.getElementById("langBtn").addEventListener("click", () => {
