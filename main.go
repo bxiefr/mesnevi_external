@@ -1134,13 +1134,13 @@ func renderEntityInfo(hdc win.HDC, tPen uintptr, gPen uintptr, oPen uintptr, hPe
 
 var cleanupOnce sync.Once
 
-func cleanupResources(hdc win.HDC, memhdc win.HDC, memBitmap uintptr, oldBitmap uintptr, bgBrush uintptr, font uintptr, procHandle syscall.Handle, extraPens ...uintptr) {
+func cleanupResources(hwnd win.HWND, hdc win.HDC, memhdc win.HDC, memBitmap uintptr, oldBitmap uintptr, bgBrush uintptr, font uintptr, procHandle syscall.Handle, extraPens ...uintptr) {
 	cleanupOnce.Do(func() {
 		if memhdc != 0 {
 			if oldBitmap != 0 {
 				selectObject.Call(uintptr(memhdc), oldBitmap)
 			}
-			deleteDCProc.Call(uintptr(memhdc))
+			deleteDC.Call(uintptr(memhdc))
 		}
 		if memBitmap != 0 {
 			deleteObject.Call(memBitmap)
@@ -1156,8 +1156,8 @@ func cleanupResources(hdc win.HDC, memhdc win.HDC, memBitmap uintptr, oldBitmap 
 				deleteObject.Call(pen)
 			}
 		}
-		if hdc != 0 && overlayHwnd != 0 {
-			win.ReleaseDC(overlayHwnd, hdc)
+		if hdc != 0 && hwnd != 0 {
+			win.ReleaseDC(hwnd, hdc)
 		}
 		if procHandle != 0 && procHandle != syscall.InvalidHandle {
 			syscall.CloseHandle(procHandle)
