@@ -7,6 +7,10 @@
 <meta name="description" content="mesnevi_external: Go ile geliştirilmiş ultra hafif Win32 GDI arayüzü. Dinamik offset senkronizasyonu ile güncel sürümleri incele ve indir.">
 <meta name="robots" content="index, follow">
 <meta name="author" content="bxiefr">
+<link rel="canonical" href="https://bxiefr.github.io/mesnevi_external/">
+<link rel="alternate" hreflang="tr" href="https://bxiefr.github.io/mesnevi_external/">
+<link rel="alternate" hreflang="en" href="https://bxiefr.github.io/mesnevi_external/?lang=en">
+<link rel="alternate" hreflang="x-default" href="https://bxiefr.github.io/mesnevi_external/">
 <meta name="theme-color" content="#1a0b2e">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MESNEVI External">
@@ -688,6 +692,109 @@ footer {
     transform: none;
 }
 
+/* ---- Ban riski uyarı penceresi ---- */
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(40, 0, 0, 0.78);
+    backdrop-filter: blur(6px);
+    animation: fadeIn 0.2s ease;
+}
+
+.modal-backdrop[hidden] {
+    display: none;
+}
+
+.modal {
+    width: min(100%, 460px);
+    background: linear-gradient(160deg, #4a0d0d, #1f0505);
+    border: 2px solid #ef4444;
+    border-radius: 20px;
+    padding: 28px 26px;
+    color: #ffe4e4;
+    text-align: center;
+    box-shadow: 0 0 0 6px rgba(239, 68, 68, 0.15), 0 30px 70px -10px rgba(220, 38, 38, 0.55);
+    animation: popIn 0.22s ease;
+}
+
+.modal-icon {
+    font-size: 2.6rem;
+    margin-bottom: 8px;
+}
+
+.modal h3 {
+    font-size: 1.3rem;
+    margin-bottom: 12px;
+    color: #fecaca;
+}
+
+.modal p {
+    font-size: 0.9rem;
+    line-height: 1.75;
+    color: #fbd5d5;
+    margin-bottom: 22px;
+}
+
+.modal-actions {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.modal-actions button {
+    cursor: pointer;
+    border-radius: 999px;
+    padding: 12px 22px;
+    font-weight: 700;
+    font-size: 0.88rem;
+    border: 1px solid transparent;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.modal-actions button:hover {
+    transform: translateY(-2px);
+}
+
+.modal-actions button:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 2px;
+}
+
+.modal-cancel {
+    background: transparent;
+    color: #ffe4e4;
+    border-color: rgba(254, 202, 202, 0.45) !important;
+}
+
+.modal-accept {
+    background: linear-gradient(135deg, #ef4444, #b91c1c);
+    color: #fff;
+    box-shadow: 0 8px 22px rgba(220, 38, 38, 0.5);
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes popIn {
+    from { opacity: 0; transform: scale(0.94) translateY(10px); }
+    to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .modal-backdrop,
+    .modal {
+        animation: none;
+    }
+}
+
 @media (max-width: 760px) {
     .stats-grid {
         grid-template-columns: 1fr;
@@ -802,6 +909,18 @@ footer {
     </section>
 </main>
 
+<div class="modal-backdrop" id="riskModal" role="alertdialog" aria-modal="true" aria-labelledby="riskTitle" aria-describedby="riskText" hidden>
+    <div class="modal">
+        <div class="modal-icon" aria-hidden="true">⚠️</div>
+        <h3 id="riskTitle" data-i18n="riskTitle"></h3>
+        <p id="riskText" data-i18n="riskText"></p>
+        <div class="modal-actions">
+            <button type="button" class="modal-cancel" id="riskCancel" data-i18n="riskCancel"></button>
+            <button type="button" class="modal-accept" id="riskAccept" data-i18n="riskAccept"></button>
+        </div>
+    </div>
+</div>
+
 <footer>
     <p>&copy; 2026 MESNEVI External | CS2 Memory &amp; Visualization Engine</p>
 </footer>
@@ -809,6 +928,7 @@ footer {
 <script>
 const OWNER = "bxiefr";
 const REPO = "mesnevi_external";
+const SITE_URL = "https://bxiefr.github.io/mesnevi_external/";
 const DEFAULT_BRANCH = "v1.9.0";
 const NEON_BRANCH = "v1.9.1";
 const HIDDEN_BRANCHES = ["cli"];
@@ -846,6 +966,12 @@ const DICT = {
         dlNeonTitle: "Yeni Özellikleri Dene",
         dlNeonNote: `en güncel · ${NEON_BRANCH}`,
         autoSuffix: " (Otomatik)",
+        pageTitle: "MESNEVI External | CS2 Memory & Visualization Engine",
+        pageDesc: "mesnevi_external: Go ile geliştirilmiş ultra hafif Win32 GDI arayüzü. Dinamik offset senkronizasyonu ile güncel sürümleri incele ve indir.",
+        riskTitle: "Ban Riski Uyarısı",
+        riskText: "Bu yazılımın kullanımı Valve kurallarına aykırıdır. Hesabın VAC veya başka bir sistem tarafından kalıcı olarak banlanabilir. Hiçbir yazılım tamamen risksiz değildir ve tüm sorumluluk sana aittir.",
+        riskCancel: "Vazgeç",
+        riskAccept: "Kabul ediyorum, indir",
         copy: "Kopyala",
         copied: "Kopyalandı ✓",
         sizeLabel: "Boyut",
@@ -914,6 +1040,12 @@ const DICT = {
         dlNeonTitle: "Try Newest Features",
         dlNeonNote: `latest · ${NEON_BRANCH}`,
         autoSuffix: " (Auto)",
+        pageTitle: "MESNEVI External | CS2 Memory & Visualization Engine",
+        pageDesc: "mesnevi_external: Ultra-lightweight Win32 GDI overlay interface built with Go. Inspect and download the latest builds with dynamic offset synchronization.",
+        riskTitle: "Ban Risk Warning",
+        riskText: "Using this software violates Valve's rules. Your account may be permanently banned by VAC or another system. No software is completely risk-free and all responsibility is yours.",
+        riskCancel: "Cancel",
+        riskAccept: "I accept, download",
         copy: "Copy",
         copied: "Copied ✓",
         sizeLabel: "Size",
@@ -964,8 +1096,17 @@ function computeAutoTheme() {
     return (hour >= 6 && hour < 18) ? "golden" : "dusk";
 }
 
+function detectLang() {
+    const fromUrl = new URLSearchParams(location.search).get("lang");
+    if (fromUrl === "tr" || fromUrl === "en") return fromUrl;
+    const saved = readStorage("lang");
+    if (saved === "tr" || saved === "en") return saved;
+    const browser = (navigator.languages && navigator.languages[0]) || navigator.language || "tr";
+    return /^tr\b/i.test(browser) ? "tr" : "en";
+}
+
 const state = {
-    lang: readStorage("lang") === "en" ? "en" : "tr",
+    lang: detectLang(),
     themeMode: readStorage("theme") ? "manual" : "auto",
     theme: readStorage("theme") || computeAutoTheme(),
     branches: null,
@@ -1102,8 +1243,27 @@ async function loadReleases() {
 
 /* ---------- Render ---------- */
 
+const langUrl = lang => (lang === "en" ? `${SITE_URL}?lang=en` : SITE_URL);
+
+function setMeta(selector, value) {
+    const node = document.querySelector(selector);
+    if (node) node.setAttribute("content", value);
+}
+
+function updateSeo() {
+    document.title = t("pageTitle");
+    setMeta('meta[name="description"]', t("pageDesc"));
+    setMeta('meta[property="og:description"]', t("pageDesc"));
+    setMeta('meta[name="twitter:description"]', t("pageDesc"));
+    setMeta('meta[property="og:locale"]', state.lang === "tr" ? "tr_TR" : "en_US");
+    setMeta('meta[property="og:locale:alternate"]', state.lang === "tr" ? "en_US" : "tr_TR");
+    const canonical = document.querySelector('link[rel="canonical"]');
+    if (canonical) canonical.href = langUrl(state.lang);
+}
+
 function renderStatic() {
     document.documentElement.lang = state.lang;
+    updateSeo();
     document.querySelectorAll("[data-i18n]").forEach(node => {
         node.textContent = t(node.dataset.i18n);
     });
@@ -1336,6 +1496,9 @@ async function loadRepoData() {
 document.getElementById("langBtn").addEventListener("click", () => {
     state.lang = state.lang === "tr" ? "en" : "tr";
     writeStorage("lang", state.lang);
+    try {
+        history.replaceState(null, "", state.lang === "en" ? "?lang=en" : location.pathname);
+    } catch {}
     renderAll();
 });
 
@@ -1380,7 +1543,74 @@ function setupMenuSpy() {
     document.querySelectorAll("section[id]").forEach(section => spy.observe(section));
 }
 
+function setupRiskModal() {
+    const modal = document.getElementById("riskModal");
+    const accept = document.getElementById("riskAccept");
+    const cancel = document.getElementById("riskCancel");
+    let pendingUrl = null;
+    let lastFocus = null;
+
+    function open(url) {
+        pendingUrl = url;
+        lastFocus = document.activeElement;
+        modal.hidden = false;
+        document.body.style.overflow = "hidden";
+        cancel.focus();
+    }
+
+    function close() {
+        modal.hidden = true;
+        document.body.style.overflow = "";
+        pendingUrl = null;
+        if (lastFocus && lastFocus.focus) lastFocus.focus();
+    }
+
+    ["downloadMain", "downloadNeon"].forEach(id => {
+        document.getElementById(id).addEventListener("click", event => {
+            event.preventDefault();
+            const url = event.currentTarget.href;
+            if (url) open(url);
+        });
+    });
+
+    accept.addEventListener("click", () => {
+        const url = pendingUrl;
+        close();
+        if (!url) return;
+        const link = document.createElement("a");
+        link.href = url;
+        link.target = "_blank";
+        link.rel = "noopener";
+        document.body.append(link);
+        link.click();
+        link.remove();
+    });
+
+    cancel.addEventListener("click", close);
+    modal.addEventListener("click", event => {
+        if (event.target === modal) close();
+    });
+
+    document.addEventListener("keydown", event => {
+        if (modal.hidden) return;
+        if (event.key === "Escape") {
+            close();
+            return;
+        }
+        if (event.key === "Tab") {
+            event.preventDefault();
+            const items = [cancel, accept];
+            const index = items.indexOf(document.activeElement);
+            const next = event.shiftKey
+                ? (index <= 0 ? items.length - 1 : index - 1)
+                : (index === items.length - 1 ? 0 : index + 1);
+            items[next].focus();
+        }
+    });
+}
+
 renderAll();
+setupRiskModal();
 setupReveal();
 setupMenuSpy();
 loadRepoData();
