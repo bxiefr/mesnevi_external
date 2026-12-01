@@ -13,7 +13,6 @@ import (
 )
 
 func getProcessHandle(pid int) (windows.Handle, error) {
-	// windows.PROCESS_VM_READ|windows.PROCESS_VM_WRITE|windows.PROCESS_VM_OPERATION
 	return windows.OpenProcess(windows.PROCESS_VM_READ, false, uint32(pid))
 }
 
@@ -22,13 +21,13 @@ func findProcessId(name string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	defer windows.CloseHandle(snapshot)
 
-	defer windows.CloseHandle(windows.Handle(snapshot))
+	var process windows.ProcessEntry32
+	process.Size = uint32(unsafe.Sizeof(process))
 
 	for {
-		var process windows.ProcessEntry32
-		process.Size = uint32(unsafe.Sizeof(process))
-		if windows.Process32Next(windows.Handle(snapshot), &process) != nil {
+		if windows.Process32Next(snapshot, &process) != nil {
 			break
 		}
 		if windows.UTF16ToString(process.ExeFile[:]) == name {
@@ -64,19 +63,33 @@ func getModuleBaseAddress(pid int, moduleName string) (uintptr, error) {
 	return 0, fmt.Errorf("module not found")
 }
 
-func read(process windows.Handle, address uintptr, value interface{}) error {
-	var buffer []byte
-	size := int(reflect.TypeOf(value).Elem().Size())
-	buffer = make([]byte, size)
-	bytesRead := uintptr(0)
-	err := windows.ReadProcessMemory(process, address, &buffer[0], uintptr(len(buffer)), &bytesRead)
+func read(process windows.Handle, address uintptr, value any) error {
+	if address == 0 || value == nil {
+		return fmt.Errorf("invalid address or nil target")
+	}
+	t := reflect.TypeOf(value)
+	if t.Kind() != reflect.Pointer {
+		return fmt.Errorf("target must be a pointer")
+	}
+	elem := t.Elem()
+	size := int(elem.Size())
+	if size == 0 {
+		return fmt.Errorf("zero-sized target type")
+	}
+
+	buffer := make([]byte, size)
+	var bytesRead uintptr
+	err := windows.ReadProcessMemory(process, address, &buffer[0], uintptr(size), &bytesRead)
 	if err != nil {
 		return err
 	}
-	if bytesRead != uintptr(len(buffer)) {
-		return fmt.Errorf("read %d bytes, expected %d", bytesRead, len(buffer))
+	if bytesRead != uintptr(size) {
+		return fmt.Errorf("read %d bytes, expected %d", bytesRead, size)
 	}
+
 	switch v := value.(type) {
+	case *bool:
+		*v = buffer[0] != 0
 	case *int32:
 		*v = int32(binary.LittleEndian.Uint32(buffer))
 	case *uint32:
@@ -92,33 +105,27 @@ func read(process windows.Handle, address uintptr, value interface{}) error {
 	case *uintptr:
 		*v = uintptr(binary.LittleEndian.Uint64(buffer))
 	case *string:
-		*v = string(buffer[:bytesRead])
+		if idx := bytes.IndexByte(buffer, 0); idx >= 0 {
+			*v = string(buffer[:idx])
+		} else {
+			*v = string(buffer)
+		}
+	case *Vector2:
+		v.X = math.Float32frombits(binary.LittleEndian.Uint32(buffer[0:4]))
+		v.Y = math.Float32frombits(binary.LittleEndian.Uint32(buffer[4:8]))
 	case *Vector3:
 		v.X = math.Float32frombits(binary.LittleEndian.Uint32(buffer[0:4]))
 		v.Y = math.Float32frombits(binary.LittleEndian.Uint32(buffer[4:8]))
 		v.Z = math.Float32frombits(binary.LittleEndian.Uint32(buffer[8:12]))
-	default:
-		err = binary.Read(bytes.NewReader(buffer), binary.LittleEndian, value)
-		if err != nil {
-			return err
+	case *Matrix:
+		for i := 0; i < 4; i++ {
+			for j := 0; j < 4; j++ {
+				offset := (i*4 + j) * 4
+				v[i][j] = math.Float32frombits(binary.LittleEndian.Uint32(buffer[offset : offset+4]))
+			}
 		}
+	default:
+		return binary.Read(bytes.NewReader(buffer), binary.LittleEndian, value)
 	}
 	return nil
 }
-
-// func write(process windows.Handle, address uintptr, value interface{}) error {
-// 	var buffer bytes.Buffer
-// 	err := binary.Write(&buffer, binary.LittleEndian, value)
-// 	if err != nil {
-// 		return err
-// 	}
-// 	bytesWritten := uintptr(0)
-// 	err = windows.WriteProcessMemory(process, address, &buffer.Bytes()[0], uintptr(buffer.Len()), &bytesWritten)
-// 	if err != nil {
-// 		return err
-// 	}
-// 	if bytesWritten != uintptr(buffer.Len()) {
-// 		return fmt.Errorf("wrote %d bytes, expected %d", bytesWritten, buffer.Len())
-// 	}
-// 	return nil
-// }
