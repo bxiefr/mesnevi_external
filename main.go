@@ -908,7 +908,9 @@ func getEntitiesInfo(procHandle windows.Handle, clientDll uintptr, screenWidth u
 		tempEntity.Rect = Rectangle{screenPosBoxTop, screenPosFeetX - boxHeight/4, screenPosFeetX + boxHeight/4, screenPosFeetY}
 
 		entities = append(entities, tempEntity)
-	}
+    }
+	return entities
+}
 
 func drawBombTimer(hdc win.HDC, procHandle windows.Handle, clientDll uintptr, screenWidth, screenHeight uintptr, offsets Offset) {
 	if !bombTimerRendering {
