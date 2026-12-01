@@ -647,6 +647,15 @@ func getOffsets() Offset {
 	return offsets
 }
 
+func isValidPtr(ptr uintptr) bool {
+	return ptr >= 0x10000 && ptr <= 0x7FFFFFFFFFFF
+}
+
+func isFinite32(v float32) bool {
+	f := float64(v)
+	return !math.IsNaN(f) && !math.IsInf(f, 0)
+}
+
 func getEntitiesInfo(procHandle windows.Handle, clientDll uintptr, screenWidth uintptr, screenHeight uintptr, offsets Offset) []Entity {
 	var entityList uintptr
 	var entities []Entity
@@ -702,7 +711,7 @@ func getEntitiesInfo(procHandle windows.Handle, clientDll uintptr, screenWidth u
 	)
 
 	err = read(procHandle, clientDll+offsets.DwLocalPlayerPawn, &localPlayerP)
-	if err != nil || localPlayerP == 0 {
+	if err != nil || !isValidPtr(localPlayerP) {
 		return entities
 	}
 
@@ -710,7 +719,7 @@ func getEntitiesInfo(procHandle windows.Handle, clientDll uintptr, screenWidth u
 		var bulletServices uintptr
 		var totalHits int32
 		err = read(procHandle, localPlayerP+offsets.M_pBulletServices, &bulletServices)
-		if err == nil && bulletServices != 0 {
+		if err == nil && isValidPtr(bulletServices) {
 			err = read(procHandle, bulletServices+offsets.M_totalHitsOnServer, &totalHits)
 			if err == nil {
 				if lastHits == -1 {
@@ -729,7 +738,7 @@ func getEntitiesInfo(procHandle windows.Handle, clientDll uintptr, screenWidth u
 	}
 
 	err = read(procHandle, localPlayerP+offsets.M_pGameSceneNode, &localPlayerGameScene)
-	if err != nil {
+	if err != nil || !isValidPtr(localPlayerGameScene) {
 		return entities
 	}
 	err = read(procHandle, localPlayerGameScene+offsets.M_nodeToWorld, &localPlayerSceneOrigin)
@@ -746,68 +755,47 @@ func getEntitiesInfo(procHandle windows.Handle, clientDll uintptr, screenWidth u
 		var sanitizedName strings.Builder
 
 		err = read(procHandle, entityList+uintptr((8*(i&0x7FFF)>>9)+16), &listEntry)
-		if err != nil {
-			return entities
-		}
-		if listEntry == 0 {
+		if err != nil || !isValidPtr(listEntry) {
 			continue
 		}
 
 		err = read(procHandle, listEntry+uintptr(112)*uintptr(i&0x1FF), &entityController)
-		if err != nil {
-			return entities
-		}
-		if entityController == 0 {
+		if err != nil || !isValidPtr(entityController) {
 			continue
 		}
 
 		err = read(procHandle, entityController+offsets.M_hPlayerPawn, &entityControllerPawn)
-		if err != nil {
-			return entities
-		}
-		if entityControllerPawn == 0 {
+		if err != nil || entityControllerPawn == 0 {
 			continue
 		}
 
 		err = read(procHandle, entityList+uintptr(0x8*((entityControllerPawn&0x7FFF)>>9)+16), &listEntry)
-		if err != nil {
-			return entities
-		}
-		if listEntry == 0 {
+		if err != nil || !isValidPtr(listEntry) {
 			continue
 		}
 
 		err = read(procHandle, listEntry+uintptr(112)*uintptr(entityControllerPawn&0x1FF), &entityPawn)
-		if err != nil {
-			return entities
-		}
-		if entityPawn == 0 {
+		if err != nil || !isValidPtr(entityPawn) {
 			continue
 		}
-		
+
 		if entityPawn == localPlayerP {
 			continue
 		}
 
 		err = read(procHandle, entityPawn+offsets.M_lifeState, &entityLifeState)
-		if err != nil {
-			return entities
-		}
-		if entityLifeState != 256 {
+		if err != nil || entityLifeState != 256 {
 			continue
 		}
 
 		err = read(procHandle, entityPawn+offsets.M_iTeamNum, &entityTeam)
-		if err != nil {
-			return entities
-		}
-		if entityTeam == 0 {
+		if err != nil || entityTeam == 0 {
 			continue
 		}
 		if teamCheck {
 			err = read(procHandle, localPlayerP+offsets.M_iTeamNum, &localTeam)
 			if err != nil {
-				return entities
+				continue
 			}
 			if localTeam == entityTeam {
 				continue
@@ -815,58 +803,52 @@ func getEntitiesInfo(procHandle windows.Handle, clientDll uintptr, screenWidth u
 		}
 
 		err = read(procHandle, entityPawn+offsets.M_iHealth, &entityHealth)
-		if err != nil {
-			return entities
-		}
-		if entityHealth < 1 || entityHealth > 100 {
+		if err != nil || entityHealth < 1 || entityHealth > 100 {
 			continue
 		}
 
 		err = read(procHandle, entityPawn+offsets.M_ArmorValue, &entityArmor)
-		if err != nil {
+		if err != nil || entityArmor < 0 || entityArmor > 200 {
 			entityArmor = 0
 		}
 
 		err = read(procHandle, entityController+offsets.M_sSanitizedPlayerName, &entityNameAddress)
-		if err != nil {
-			return entities
+		if err != nil || !isValidPtr(entityNameAddress) {
+			continue
 		}
 
 		err = read(procHandle, entityNameAddress, &entityName)
-		if err != nil {
-			return entities
-		}
-		if entityName == "" {
+		if err != nil || entityName == "" {
 			continue
 		}
+
+		sanitizedName.Reset()
 		for _, c := range entityName {
 			if unicode.IsLetter(c) || unicode.IsDigit(c) || unicode.IsPunct(c) || unicode.IsSpace(c) {
 				sanitizedName.WriteRune(c)
 			}
 		}
-		sanitizedNameStr = sanitizedName.String()
+		sanitizedNameStr = strings.TrimSpace(sanitizedName.String())
+		if sanitizedNameStr == "" {
+			continue
+		}
 
 		err = read(procHandle, entityPawn+offsets.M_pGameSceneNode, &gameScene)
-		if err != nil {
-			return entities
-		}
-		if gameScene == 0 {
+		if err != nil || !isValidPtr(gameScene) {
 			continue
 		}
 
 		err = read(procHandle, gameScene+offsets.M_modelState+offsets.M_boneArray, &entityBoneArray)
-		if err != nil {
-			return entities
-		}
-		if entityBoneArray == 0 {
+		if err != nil || !isValidPtr(entityBoneArray) {
 			continue
 		}
 
 		err = read(procHandle, entityPawn+offsets.M_vOldOrigin, &entityOrigin)
 		if err != nil {
-			return entities
+			continue
 		}
 
+		boneReadFailed := false
 		if skeletonRendering || headCircle {
 			for boneName, boneIndex := range bones {
 				if !skeletonRendering && boneName != "head" {
@@ -875,7 +857,8 @@ func getEntitiesInfo(procHandle windows.Handle, clientDll uintptr, screenWidth u
 
 				err = read(procHandle, entityBoneArray+uintptr(boneIndex)*32, &currentBone)
 				if err != nil {
-					return entities
+					boneReadFailed = true
+					break
 				}
 				if boneName == "head" {
 					entityHead = currentBone
@@ -884,10 +867,17 @@ func getEntitiesInfo(procHandle windows.Handle, clientDll uintptr, screenWidth u
 					}
 				}
 				boneX, boneY := worldToScreen(viewMatrix, currentBone)
+				if !isFinite32(boneX) || !isFinite32(boneY) {
+					boneReadFailed = true
+					break
+				}
 				entityBones[boneName] = Vector2{boneX, boneY}
 			}
-		}        
-		
+		}
+		if boneReadFailed {
+			continue
+		}
+
 		entityHeadTop = Vector3{entityHead.X, entityHead.Y, entityHead.Z + 7}
 		entityHeadBottom = Vector3{entityHead.X, entityHead.Y, entityHead.Z - 5}
 		screenPosHeadX, screenPosHeadTopY := worldToScreen(viewMatrix, entityHeadTop)
@@ -895,10 +885,17 @@ func getEntitiesInfo(procHandle windows.Handle, clientDll uintptr, screenWidth u
 		screenPosFeetX, screenPosFeetY := worldToScreen(viewMatrix, entityOrigin)
 		entityBoxTop := Vector3{entityOrigin.X, entityOrigin.Y, entityOrigin.Z + 70}
 		_, screenPosBoxTop := worldToScreen(viewMatrix, entityBoxTop)
+
+		if !isFinite32(screenPosHeadX) || !isFinite32(screenPosHeadTopY) || !isFinite32(screenPosHeadBottomY) || !isFinite32(screenPosFeetX) || !isFinite32(screenPosFeetY) || !isFinite32(screenPosBoxTop) {
+			continue
+		}
 		if screenPosHeadX <= -1 || screenPosFeetY <= -1 || screenPosHeadX >= float32(screenWidth) || screenPosHeadTopY >= float32(screenHeight) {
 			continue
 		}
 		boxHeight := screenPosFeetY - screenPosBoxTop
+		if boxHeight <= 1 {
+			continue
+		}
 
 		tempEntity.Health = entityHealth
 		tempEntity.Armor = entityArmor
@@ -912,8 +909,6 @@ func getEntitiesInfo(procHandle windows.Handle, clientDll uintptr, screenWidth u
 
 		entities = append(entities, tempEntity)
 	}
-	return entities
-}
 
 func drawBombTimer(hdc win.HDC, procHandle windows.Handle, clientDll uintptr, screenWidth, screenHeight uintptr, offsets Offset) {
 	if !bombTimerRendering {
