@@ -3,6 +3,10 @@ name: Build MESNEVI
 on:
   workflow_dispatch:
     inputs:
+      versions:
+        description: "Derlenecek surumler: auto (en yeni 2) | latest (en yeni 1) | all (hepsi) | 1.9.0,1.9.1 gibi liste"
+        type: string
+        default: "auto"
       prerelease:
         description: "Pre-release olarak yayinla"
         type: boolean
@@ -13,19 +17,101 @@ on:
 permissions:
   contents: write
 
+# Ust uste binen calismalar release/tag'leri birbirine karistirmasin
+concurrency:
+  group: build-mesnevi
+  cancel-in-progress: false
+
 env:
-  TARGET_BRANCH: "v1.9.0"
-  VERSION: "1.9.0"
+  # "auto" secildiginde (ve push / API tetiklemesinde) derlenecek en yeni surum sayisi
+  AUTO_COUNT: "2"
 
 jobs:
+  plan:
+    name: Surumleri belirle
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+    - name: Detect versions
+      id: plan
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        EVENT: ${{ github.event_name }}
+        REQUESTED: ${{ inputs.versions }}
+      run: |
+        set -euo pipefail
+
+        # vMAJOR.MINOR.PATCH seklindeki tum branch'ler, kucukten buyuge
+        all="$(gh api "repos/${REPO}/branches" --paginate --jq '.[].name' \
+          | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V || true)"
+
+        if [ -z "$all" ]; then
+          echo "::error::vMAJOR.MINOR.PATCH seklinde hicbir branch bulunamadi"
+          exit 1
+        fi
+        echo "Bulunan surumler:"
+        echo "$all"
+
+        req="$(echo "${REQUESTED:-}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+        # push veya girdi verilmeyen tetiklemeler (API) = auto
+        if [ "$EVENT" != "workflow_dispatch" ] || [ -z "$req" ]; then
+          req="auto"
+        fi
+
+        case "$req" in
+          auto)   selected="$(echo "$all" | tail -n "$AUTO_COUNT")" ;;
+          latest) selected="$(echo "$all" | tail -n 1)" ;;
+          all)    selected="$all" ;;
+          *)
+            selected=""
+            IFS=',' read -ra wanted <<< "$req"
+            for w in "${wanted[@]}"; do
+              [ -z "$w" ] && continue
+              b="v${w#v}"
+              if echo "$all" | grep -qx "$b"; then
+                selected="${selected}${b}"$'\n'
+              else
+                echo "::error::'${w}' icin branch yok (${b}). Mevcut: $(echo $all)"
+                exit 1
+              fi
+            done
+            ;;
+        esac
+
+        selected="$(printf '%s\n' "$selected" | sed '/^$/d' | sort -uV)"
+        if [ -z "$selected" ]; then
+          echo "::error::Derlenecek surum secilmedi"
+          exit 1
+        fi
+
+        matrix="$(printf '%s\n' "$selected" | jq -R -s -c \
+          '{include: (split("\n") | map(select(length>0)) | map({branch: ., version: ltrimstr("v")}))}')"
+        echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+        echo "Derlenecek: $(echo $selected)"
+        {
+          echo "### Derlenecek surumler"
+          echo "$selected" | sed 's/^/- /'
+        } >> "$GITHUB_STEP_SUMMARY"
+
   build:
+    name: Build ${{ matrix.branch }}
+    needs: plan
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      TARGET_BRANCH: ${{ matrix.branch }}
+      VERSION: ${{ matrix.version }}
 
     steps:
-    - name: Checkout ${{ env.TARGET_BRANCH }}
+    - name: Checkout ${{ matrix.branch }}
       uses: actions/checkout@v4
       with:
-        ref: ${{ env.TARGET_BRANCH }}
+        ref: ${{ matrix.branch }}
         fetch-depth: 10
 
     - name: Setup Go
@@ -92,7 +178,7 @@ jobs:
         $tag = "${{ env.VERSION }}"
         $isPre = ($env:PRERELEASE -eq "true")
 
-        # Release notlari (site bu basliklari parse eder: Build Details / SHA-256 / Changelog)
+        # Release notlari (site ve guncelleyici bu basliklari/satirlari parse eder)
         $changelog = @(git log -5 --no-merges --pretty=format:"- %s")
         if ($changelog.Count -eq 0) { $changelog = @("- Initial build") }
 
@@ -102,7 +188,7 @@ jobs:
           "- **Build Time:** ${{ env.DATETIME }}",
           "- **Source Branch:** ${{ env.TARGET_BRANCH }}",
           "- **Go:** ${{ env.GOVER }}",
-          "- **BuildStamp:** ${{ env.BUILDSTAMP }}",
+          "- BuildStamp: ${{ env.BUILDSTAMP }}",
           '',
           '### SHA-256',
           ('`' + $env:SHA256 + '`'),
