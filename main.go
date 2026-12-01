@@ -324,15 +324,25 @@ func checkForUpdates() {
 		return
 	}
 
+		downloaded := false
 	for _, asset := range release.Assets {
-		if asset.Name == "mesnevi.exe" {
+		name := strings.ToLower(asset.Name)
+		if strings.HasPrefix(name, "mesnevi") && strings.HasSuffix(name, ".exe") {
 			fmt.Print(consoleText(
 				"\x1b[36m[*] Güncelleme indiriliyor...\x1b[0m\n",
 				"\x1b[36m[*] Downloading update...\x1b[0m\n",
 			))
 			downloadAndUpdate(asset.BrowserDownloadURL)
+			downloaded = true
 			break
 		}
+	}
+
+	if !downloaded {
+		fmt.Print(consoleText(
+			"\x1b[31m[-] Release içinde indirilecek .exe bulunamadı.\x1b[0m\n",
+			"\x1b[31m[-] No .exe asset found in the release.\x1b[0m\n",
+		))
 	}
 }
 
