@@ -408,11 +408,30 @@ func getConfigPath() string {
 	return filepath.Join(filepath.Dir(exeDir), "config.json")
 }
 
-func saveConfig() {
-	lang := menuLang
-	if lang != "tr" && lang != "en" {
-		lang = "tr"
+func maxThemeColorCount() int {
+	if len(themePens) > 0 {
+		return len(themePens)
 	}
+	return len(colorNamesTR)
+}
+
+func normalizeConfigValues() {
+	maxColors := maxThemeColorCount()
+	if maxColors <= 0 {
+		skeletonColorIndex = 0
+	} else if skeletonColorIndex < 0 || skeletonColorIndex >= maxColors {
+		skeletonColorIndex = 0
+	}
+	if len(themePens) > 0 {
+		skeletonColor = themePens[skeletonColorIndex]
+	}
+	if menuLang != "tr" && menuLang != "en" {
+		menuLang = "tr"
+	}
+}
+
+func saveConfig() {
+	normalizeConfigValues()
 
 	cfg := Config{
 		TeamCheck:           teamCheck,
@@ -428,12 +447,23 @@ func saveConfig() {
 		HitSoundRendering:   hitSoundRendering,
 		BombTimerRendering:  bombTimerRendering,
 		SkeletonColorIndex:  skeletonColorIndex,
-		MenuLang:            lang,
+		MenuLang:            menuLang,
 	}
 
 	data, err := json.MarshalIndent(cfg, "", "  ")
-	if err == nil {
-		_ = os.WriteFile(getConfigPath(), data, 0644)
+	if err != nil {
+		return
+	}
+
+	targetPath := getConfigPath()
+	tmpPath := targetPath + ".tmp"
+
+	if err := os.WriteFile(tmpPath, data, 0644); err != nil {
+		return
+	}
+	if err := os.Rename(tmpPath, targetPath); err != nil {
+		_ = os.Remove(tmpPath)
+		_ = os.WriteFile(targetPath, data, 0644)
 	}
 }
 
@@ -441,30 +471,34 @@ func loadConfig() {
 	filePath := getConfigPath()
 	data, err := os.ReadFile(filePath)
 	if err != nil {
+		normalizeConfigValues()
 		return
 	}
 
 	var cfg Config
-	if err := json.Unmarshal(data, &cfg); err == nil {
-		teamCheck = cfg.TeamCheck
-		headCircle = cfg.HeadCircle
-		skeletonRendering = cfg.SkeletonRendering
-		boxRendering = cfg.BoxRendering
-		nameRendering = cfg.NameRendering
-		healthBarRendering = cfg.HealthBarRendering
-		armorBarRendering = cfg.ArmorBarRendering
-		healthTextRendering = cfg.HealthTextRendering
-		distanceRendering = cfg.DistanceRendering
-		hitmarkerRendering = cfg.HitmarkerRendering
-		hitSoundRendering = cfg.HitSoundRendering
-		bombTimerRendering = cfg.BombTimerRendering
-		skeletonColorIndex = cfg.SkeletonColorIndex
-		if cfg.MenuLang == "tr" || cfg.MenuLang == "en" {
-			menuLang = cfg.MenuLang
-		} else if menuLang == "" {
-			menuLang = "tr"
-		}
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		resetToDefault(false)
+		normalizeConfigValues()
+		saveConfig()
+		return
 	}
+
+	teamCheck = cfg.TeamCheck
+	headCircle = cfg.HeadCircle
+	skeletonRendering = cfg.SkeletonRendering
+	boxRendering = cfg.BoxRendering
+	nameRendering = cfg.NameRendering
+	healthBarRendering = cfg.HealthBarRendering
+	armorBarRendering = cfg.ArmorBarRendering
+	healthTextRendering = cfg.HealthTextRendering
+	distanceRendering = cfg.DistanceRendering
+	hitmarkerRendering = cfg.HitmarkerRendering
+	hitSoundRendering = cfg.HitSoundRendering
+	bombTimerRendering = cfg.BombTimerRendering
+	skeletonColorIndex = cfg.SkeletonColorIndex
+	menuLang = cfg.MenuLang
+
+	normalizeConfigValues()
 }
 
 func resetToDefault(persist bool) {
