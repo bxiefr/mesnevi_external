@@ -172,6 +172,7 @@ var (
 	globalHDC                  win.HDC
 	globalFont                 uintptr
 	globalProcHandle           windows.Handle
+	setWindowPosProc           = user32.NewProc("SetWindowPos")
 )
 
 const (
@@ -1759,6 +1760,41 @@ var clientDll uintptr
 }
 wasFocused = true
 
+		curW, _, _ := getSystemMetrics.Call(0)
+		curH, _, _ := getSystemMetrics.Call(1)
+		if curW > 0 && curH > 0 && (curW != screenWidth || curH != screenHeight) {
+			screenWidth = curW
+			screenHeight = curH
+			cachedScreenWidth = float32(screenWidth)
+			cachedScreenHeight = float32(screenHeight)
+
+			newBitmap := win.CreateCompatibleBitmap(hdc, int32(screenWidth), int32(screenHeight))
+			if newBitmap != 0 {
+				if oldMemBitmap != 0 {
+					selectObject.Call(uintptr(memhdc), oldMemBitmap)
+				}
+				if memBitmap != 0 {
+					deleteObject.Call(uintptr(memBitmap))
+				}
+				memBitmap = newBitmap
+				oldMemBitmap, _, _ = selectObject.Call(uintptr(memhdc), uintptr(memBitmap))
+				selectObject.Call(uintptr(memhdc), bgBrush)
+				selectObject.Call(uintptr(memhdc), font)
+			}
+
+			rectFull = win.RECT{Left: 0, Top: 0, Right: int32(screenWidth), Bottom: int32(screenHeight)}
+			const swpFlags = 0x0002 | 0x0004 | 0x0010
+			setWindowPosProc.Call(
+				uintptr(hwnd),
+				0,
+				0,
+				0,
+				uintptr(int32(screenWidth)),
+				uintptr(int32(screenHeight)),
+				uintptr(swpFlags),
+			)
+		}
+		
         frameStart := time.Now()
 		
 		selectObject.Call(uintptr(memhdc), bgBrush)
