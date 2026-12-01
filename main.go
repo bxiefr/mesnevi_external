@@ -1237,8 +1237,6 @@ func drawInGameMenu(hdc win.HDC) {
 	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(130, 145, 170)))
 	verUTF16, _ := windows.UTF16FromString(verText)
 	textOutProc.Call(uintptr(hdc), 322, 43, uintptr(unsafe.Pointer(&verUTF16[0])), uintptr(len(verUTF16)-1))
-
-	drawSnakeRGBBorder(hdc, 30, 30, 380, 575)
 	
 	currentColor := getCurrentColorName()
 	isEN := menuLang == "en"
@@ -1375,6 +1373,8 @@ startY := int32(75)
 	}
 	footerUTF16, _ := windows.UTF16FromString(footer)
 	textOutProc.Call(uintptr(hdc), 50, uintptr(startY+5), uintptr(unsafe.Pointer(&footerUTF16[0])), uintptr(len(footerUTF16)-1))
+
+	drawSnakeRGBBorder(hdc, 30, 30, 380, 575)
 }
 
 func windowProc(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
