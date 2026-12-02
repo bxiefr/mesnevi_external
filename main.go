@@ -251,6 +251,9 @@ func init() {
 }
 
 func checkForUpdates() {
+	if exe, err := os.Executable(); err == nil {
+    os.Remove(exe + ".old")
+}
 	if currentVersion == "dev" {
 		return
 	}
@@ -346,57 +349,68 @@ func checkForUpdates() {
 }
 
 func downloadAndUpdate(downloadURL string) {
-	exePath, err := os.Executable()
-	if err != nil {
-		return
-	}
+    exePath, err := os.Executable()
+    if err != nil {
+        fmt.Println("[-] Exe yolu alınamadı:", err)
+        return
+    }
+    exePath, _ = filepath.EvalSymlinks(exePath)
 
-	tmpPath := exePath + ".tmp"
-	client := &http.Client{Timeout: 2 * time.Minute}
-	resp, err := client.Get(downloadURL)
-	if err != nil {
-		fmt.Println("[-] Indirme hatasi:", err)
-		return
-	}
-	defer resp.Body.Close()
+    tmpPath := exePath + ".new"
+    oldPath := exePath + ".old"
 
-	if resp.StatusCode != 200 {
-		fmt.Println("[-] Indirme basarisiz, HTTP:", resp.StatusCode)
-		return
-	}
+    client := &http.Client{Timeout: 2 * time.Minute}
+    resp, err := client.Get(downloadURL)
+    if err != nil {
+        fmt.Println("[-] İndirme hatası:", err)
+        return
+    }
+    defer resp.Body.Close()
 
-	out, err := os.Create(tmpPath)
-	if err != nil {
-		return
-	}
+    if resp.StatusCode != 200 {
+        fmt.Println("[-] İndirme başarısız, HTTP:", resp.StatusCode)
+        return
+    }
 
-	_, err = io.Copy(out, resp.Body)
-	out.Close()
+    out, err := os.Create(tmpPath)
+    if err != nil {
+        fmt.Println("[-] Geçici dosya oluşturulamadı:", err)
+        return
+    }
+    _, err = io.Copy(out, resp.Body)
+    out.Close()
+    if err != nil {
+        os.Remove(tmpPath)
+        fmt.Println("[-] Dosya yazma hatası:", err)
+        return
+    }
 
-	if err != nil {
-		os.Remove(tmpPath)
-		return
-	}
+    os.Remove(oldPath)
+    if err := os.Rename(exePath, oldPath); err != nil {
+        fmt.Println("[-] Eski exe yeniden adlandırılamadı:", err)
+        os.Remove(tmpPath)
+        return
+    }
+    if err := os.Rename(tmpPath, exePath); err != nil {
+        fmt.Println("[-] Yeni exe yerine konamadı:", err)
+        os.Rename(oldPath, exePath) // geri al
+        return
+    }
 
-	batchPath := filepath.Join(os.TempDir(), "update.bat")
-	batchContent := fmt.Sprintf(`@echo off
-timeout /t 2 /nobreak > nul
-del /f /q "%s"
-move /y "%s" "%s"
-start "" "%s"
-del "%%~f0"
-`, exePath, tmpPath, exePath, exePath)
+    fmt.Println("[+] Güncellendi, yeniden başlatılıyor...")
 
-	if err := os.WriteFile(batchPath, []byte(batchContent), 0644); err != nil {
-		return
-	}
-
-	cmd := exec.Command("cmd.exe", "/c", batchPath)
-	if err := cmd.Start(); err != nil {
-		return
-	}
-
-	os.Exit(0)
+    cmd := exec.Command(exePath, os.Args[1:]...)
+    cmd.Stdin = os.Stdin
+    cmd.Stdout = os.Stdout
+    cmd.Stderr = os.Stderr
+    if err := cmd.Run(); err != nil {
+        if exitErr, ok := err.(*exec.ExitError); ok {
+            os.Exit(exitErr.ExitCode())
+        }
+        fmt.Println("[-] Yeni sürüm başlatılamadı:", err)
+        os.Exit(1)
+    }
+    os.Exit(0)
 }
 
 func getConfigPath() string {
