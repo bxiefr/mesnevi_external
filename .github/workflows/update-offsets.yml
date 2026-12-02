@@ -269,7 +269,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           failed=0
-          for wf in build-go.yml build_next.yml; do
+          for wf in build-go.yml; do
             echo "Dispatching $wf"
             curl -fsS -X POST \
               -H "Accept: application/vnd.github+json" \
