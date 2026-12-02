@@ -12,12 +12,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sync"
 	"regexp"
-	"strconv"
 	"runtime"
 	"runtime/debug"
+	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unicode"
@@ -33,7 +33,6 @@ var embeddedOffsets []byte
 //go:embed hit.wav
 var embeddedHitSound []byte
 
-// GitHub Güncelleme Ayarları
 const githubRepo = "bxiefr/mesnevi_external"
 
 var (
@@ -111,24 +110,24 @@ type Offset struct {
 }
 
 type Config struct {
-	TeamCheck           bool `json:"teamCheck"`
-	HeadCircle          bool `json:"headCircle"`
-	SkeletonRendering   bool `json:"skeletonRendering"`
-	BoxRendering        bool `json:"boxRendering"`
-	NameRendering       bool `json:"nameRendering"`
-	HealthBarRendering  bool `json:"healthBarRendering"`
-	ArmorBarRendering   bool `json:"armorBarRendering"`
-	HealthTextRendering bool `json:"healthTextRendering"`
-	DistanceRendering   bool `json:"distanceRendering"`
-	HitmarkerRendering  bool `json:"hitmarkerRendering"`
-	HitSoundRendering   bool `json:"hitSoundRendering"`
-	BombTimerRendering  bool `json:"bombTimerRendering"`
-	SkeletonColorIndex  int  `json:"skeletonColorIndex"`
-    MenuLang            string `json:"menuLang"`
+	TeamCheck           bool   `json:"teamCheck"`
+	HeadCircle          bool   `json:"headCircle"`
+	SkeletonRendering   bool   `json:"skeletonRendering"`
+	BoxRendering        bool   `json:"boxRendering"`
+	NameRendering       bool   `json:"nameRendering"`
+	HealthBarRendering  bool   `json:"healthBarRendering"`
+	ArmorBarRendering   bool   `json:"armorBarRendering"`
+	HealthTextRendering bool   `json:"healthTextRendering"`
+	DistanceRendering   bool   `json:"distanceRendering"`
+	HitmarkerRendering  bool   `json:"hitmarkerRendering"`
+	HitSoundRendering   bool   `json:"hitSoundRendering"`
+	BombTimerRendering  bool   `json:"bombTimerRendering"`
+	SkeletonColorIndex  int    `json:"skeletonColorIndex"`
+	MenuLang            string `json:"menuLang"`
 }
 
 var (
-	menuLang                   string = "tr" // "tr" veya "en"
+	menuLang                   string = "tr"
 	colorNamesTR               = []string{"MAVİ", "YEŞİL", "KIRMIZI", "SARI", "MOR", "TURKUAZ", "BEYAZ"}
 	colorNamesEN               = []string{"BLUE", "GREEN", "RED", "YELLOW", "PURPLE", "CYAN", "WHITE"}
 	cachedScreenWidth          float32
@@ -176,11 +175,11 @@ var (
 )
 
 const (
-	stdOutputHandle = uintptr(^uint32(0) - 10) // STD_OUTPUT_HANDLE (-11)
+	stdOutputHandle              = uintptr(^uint32(0) - 10)
 	enableVirtualTerminalProcess = 0x0004
-	SND_FILENAME  = 0x00020000
-	SND_ASYNC     = 0x0001
-	SND_NODEFAULT = 0x0002
+	SND_FILENAME                 = 0x00020000
+	SND_ASYNC                    = 0x0001
+	SND_NODEFAULT                = 0x0002
 )
 
 func enableConsoleColors() {
@@ -223,12 +222,12 @@ var (
 	frameDelay          uint32  = 15
 	currentHue          float64 = 0
 
-	lastHits            int32 = -1
-	lastHitTime         time.Time
-	cachedHitPath       string
+	lastHits      int32 = -1
+	lastHitTime   time.Time
+	cachedHitPath string
 
-	lastPlantedC4       uintptr
-	bombPlantTime       time.Time
+	lastPlantedC4 uintptr
+	bombPlantTime time.Time
 )
 
 var (
@@ -324,7 +323,7 @@ func checkForUpdates() {
 		return
 	}
 
-		downloaded := false
+	downloaded := false
 	for _, asset := range release.Assets {
 		name := strings.ToLower(asset.Name)
 		if strings.HasPrefix(name, "mesnevi") && strings.HasSuffix(name, ".exe") {
@@ -908,7 +907,7 @@ func getEntitiesInfo(procHandle windows.Handle, clientDll uintptr, screenWidth u
 		tempEntity.Rect = Rectangle{screenPosBoxTop, screenPosFeetX - boxHeight/4, screenPosFeetX + boxHeight/4, screenPosFeetY}
 
 		entities = append(entities, tempEntity)
-    }
+	}
 	return entities
 }
 
@@ -919,7 +918,7 @@ func drawBombTimer(hdc win.HDC, procHandle windows.Handle, clientDll uintptr, sc
 
 	var plantedC4 uintptr
 	err := read(procHandle, clientDll+offsets.DwPlantedC4, &plantedC4)
-	if err != nil || plantedC4 == 0 {
+	if err != nil || !isValidPtr(plantedC4) {
 		lastPlantedC4 = 0
 		return
 	}
@@ -963,12 +962,14 @@ func drawBombTimer(hdc win.HDC, procHandle windows.Handle, clientDll uintptr, sc
 	var gameScene uintptr
 	var bombOrigin Vector3
 	err = read(procHandle, plantedC4+offsets.M_pGameSceneNode, &gameScene)
-	if err == nil && gameScene != 0 {
-		read(procHandle, gameScene+offsets.M_nodeToWorld, &bombOrigin)
+	if err == nil && isValidPtr(gameScene) {
+		_ = read(procHandle, gameScene+offsets.M_nodeToWorld, &bombOrigin)
 	}
 
 	var viewMatrix Matrix
-	read(procHandle, clientDll+offsets.DwViewMatrix, &viewMatrix)
+	if err := read(procHandle, clientDll+offsets.DwViewMatrix, &viewMatrix); err != nil {
+		return
+	}
 	bx, by := worldToScreen(viewMatrix, bombOrigin)
 
 	setBkMode.Call(uintptr(hdc), 1)
@@ -1090,20 +1091,22 @@ func renderEntityInfo(hdc win.HDC, tPen uintptr, gPen uintptr, oPen uintptr, hPe
 		win.MoveToEx(hdc, int(rect.Right)+4, yPos, nil)
 		win.LineTo(hdc, int32(rect.Right)+4, int32(rect.Bottom)+1)
 
-		armorText, _ := windows.UTF16PtrFromString(fmt.Sprintf("%d", armor))
-		win.SetTextColor(hdc, win.RGB(byte(0), byte(204), byte(255))) 
-		setTextAlign.Call(uintptr(hdc), 0x00000000) 
-		win.TextOut(hdc, int32(rect.Right)+8, int32(yPos)-4, armorText, int32(len(fmt.Sprintf("%d", armor))))
+		armorStr := fmt.Sprintf("%d", armor)
+		armorText, _ := windows.UTF16PtrFromString(armorStr)
+		win.SetTextColor(hdc, win.RGB(byte(0), byte(204), byte(255)))
+		setTextAlign.Call(uintptr(hdc), 0x00000000)
+		win.TextOut(hdc, int32(rect.Right)+8, int32(yPos)-4, armorText, int32(len(armorStr)))
 	}
 
 	if healthTextRendering {
-		text, _ := windows.UTF16PtrFromString(fmt.Sprintf("%d", hp))
+		hpStr := fmt.Sprintf("%d", hp)
+		text, _ := windows.UTF16PtrFromString(hpStr)
 		win.SetTextColor(hdc, win.RGB(byte(0), byte(255), byte(50)))
-		setTextAlign.Call(uintptr(hdc), 0x00000002) 
+		setTextAlign.Call(uintptr(hdc), 0x00000002)
 		if healthBarRendering {
-			win.TextOut(hdc, int32(rect.Left)-8, int32(int(rect.Bottom)+1-int(float64(int(rect.Bottom)+1-int(rect.Top))*float64(hp)/100.0)), text, int32(len(fmt.Sprintf("%d", hp))))
+			win.TextOut(hdc, int32(rect.Left)-8, int32(int(rect.Bottom)+1-int(float64(int(rect.Bottom)+1-int(rect.Top))*float64(hp)/100.0)), text, int32(len(hpStr)))
 		} else {
-			win.TextOut(hdc, int32(rect.Left)-4, int32(rect.Top), text, int32(len(fmt.Sprintf("%d", hp))))
+			win.TextOut(hdc, int32(rect.Left)-4, int32(rect.Top), text, int32(len(hpStr)))
 		}
 	}
 
@@ -1123,7 +1126,7 @@ func renderEntityInfo(hdc win.HDC, tPen uintptr, gPen uintptr, oPen uintptr, hPe
 	}
 }
 
-   func drawSnakeRGBBorder(hdc win.HDC, left, top, right, bottom int32) {
+func drawSnakeRGBBorder(hdc win.HDC, left, top, right, bottom int32) {
 	w := float64(right - left)
 	h := float64(bottom - top)
 	if w <= 4 || h <= 4 {
@@ -1271,7 +1274,7 @@ func drawInGameMenu(hdc win.HDC) {
 	brandSubUTF16, _ := windows.UTF16FromString(brandSub)
 	subX := int32(46) + textSize.cx
 	textOutProc.Call(uintptr(hdc), uintptr(subX), 43, uintptr(unsafe.Pointer(&brandSubUTF16[0])), uintptr(len(brandSubUTF16)-1))
-	
+
 	verText := "v" + currentVersion
 	if strings.HasPrefix(currentVersion, "v") {
 		verText = currentVersion
@@ -1279,7 +1282,7 @@ func drawInGameMenu(hdc win.HDC) {
 	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(130, 145, 170)))
 	verUTF16, _ := windows.UTF16FromString(verText)
 	textOutProc.Call(uintptr(hdc), 322, 43, uintptr(unsafe.Pointer(&verUTF16[0])), uintptr(len(verUTF16)-1))
-	
+
 	currentColor := getCurrentColorName()
 	isEN := menuLang == "en"
 
@@ -1340,7 +1343,7 @@ func drawInGameMenu(hdc win.HDC) {
 		}
 	}
 
-startY := int32(75)
+	startY := int32(75)
 	for _, item := range items {
 		if item.isHeader {
 			setTextColor.Call(uintptr(hdc), uintptr(win.RGB(140, 150, 170)))
@@ -1508,70 +1511,70 @@ func isKeyPressed(vKey int) bool {
 
 func listenHotkeys() {
 	for {
-		if isKeyPressed(0x2D) { // VK_INSERT -> Menüyü Gizle/Göster
+		if isKeyPressed(0x2D) {
 			menuOpen = !menuOpen
 			playBeep(menuOpen)
 		}
-		if isKeyPressed(0x70) { // F1 -> Box ESP
+		if isKeyPressed(0x70) {
 			boxRendering = !boxRendering
 			playBeep(boxRendering)
 		}
-		if isKeyPressed(0x71) { // F2 -> Skeleton ESP
+		if isKeyPressed(0x71) {
 			skeletonRendering = !skeletonRendering
 			playBeep(skeletonRendering)
 		}
-		if isKeyPressed(0x72) { // F3 -> Head Circle
+		if isKeyPressed(0x72) {
 			headCircle = !headCircle
 			playBeep(headCircle)
 		}
-		if isKeyPressed(0x73) { // F4 -> Team Check
+		if isKeyPressed(0x73) {
 			teamCheck = !teamCheck
 			playBeep(teamCheck)
 		}
-		if isKeyPressed(0x74) { // F5 -> Health Bar
+		if isKeyPressed(0x74) {
 			healthBarRendering = !healthBarRendering
 			playBeep(healthBarRendering)
 		}
-		if isKeyPressed(0x75) { // F6 -> Player Name
+		if isKeyPressed(0x75) {
 			nameRendering = !nameRendering
 			playBeep(nameRendering)
 		}
-		if isKeyPressed(0x76) { // F7 -> Distance Display
+		if isKeyPressed(0x76) {
 			distanceRendering = !distanceRendering
 			playBeep(distanceRendering)
 		}
-		if isKeyPressed(0x77) { // F8 -> ESP Tema Rengi Değiştir
+		if isKeyPressed(0x77) {
 			skeletonColorIndex = (skeletonColorIndex + 1) % len(themePens)
 			skeletonColor = themePens[skeletonColorIndex]
 			playBeep(true)
 		}
-		if isKeyPressed(0x78) { // F9 -> Armor Bar
+		if isKeyPressed(0x78) {
 			armorBarRendering = !armorBarRendering
 			playBeep(armorBarRendering)
 		}
-		if isKeyPressed(0x79) { // F10 -> Hitmarker & Sound
+		if isKeyPressed(0x79) {
 			hitmarkerRendering = !hitmarkerRendering
 			hitSoundRendering = hitmarkerRendering
 			playBeep(hitmarkerRendering)
 		}
-		if isKeyPressed(0x7B) { // F12 -> Bomb Timer & Arrow
+		if isKeyPressed(0x7B) {
 			bombTimerRendering = !bombTimerRendering
 			playBeep(bombTimerRendering)
 		}
-		if isKeyPressed(0x7A) { // F11 -> Config Kaydet
+		if isKeyPressed(0x7A) {
 			saveConfig()
 			playBeep(true)
 		}
-        if isKeyPressed(0x2E) {
+		if isKeyPressed(0x2E) {
 			playBeep(false)
 			cleanupResources(0, globalHDC, memhdc, memBitmap, oldMemBitmap, bgBrush, globalFont, globalProcHandle, themePens...)
 			os.Exit(0)
 		}
-		if isKeyPressed(0x24) { // HOME -> Menü Dili Değiştir (TR/EN)
+		if isKeyPressed(0x24) {
 			toggleMenuLang()
 			playBeep(true)
 		}
-		if isKeyPressed(0x21) { // PGUP -> Varsayılana Dön
+		if isKeyPressed(0x21) {
 			resetToDefault(true)
 			playBeep(true)
 		}
@@ -1639,7 +1642,7 @@ func main() {
 
 	cachedScreenWidth = float32(screenWidth)
 	cachedScreenHeight = float32(screenHeight)
-	
+
 	hwnd := initWindow(screenWidth, screenHeight)
 	if hwnd == 0 {
 		logAndSleep("Error creating window", fmt.Errorf("%v", win.GetLastError()))
@@ -1671,7 +1674,7 @@ func main() {
 		time.Sleep(500 * time.Millisecond)
 	}
 
-var clientDll uintptr
+	var clientDll uintptr
 	for {
 		clientDll, err = getModuleBaseAddress(pid, "client.dll")
 		if err == nil && clientDll != 0 {
@@ -1724,15 +1727,21 @@ var clientDll uintptr
 	themePens = []uintptr{blueThemePen, greenThemePen, redThemePen, yellowThemePen, purpleThemePen, cyanThemePen, whiteThemePen}
 
 	outlinePen, _, _ = createPen.Call(win.PS_SOLID, 1, 0x000000)
-	if outlinePen == 0 { return }
+	if outlinePen == 0 {
+		return
+	}
 	defer deleteObject.Call(outlinePen)
 
 	armorPen, _, _ = createPen.Call(win.PS_SOLID, 2, 0xffcc00)
-	if armorPen == 0 { return }
+	if armorPen == 0 {
+		return
+	}
 	defer deleteObject.Call(armorPen)
 
 	hitmarkerPen, _, _ = createPen.Call(win.PS_SOLID, 2, 0xffffff)
-	if hitmarkerPen == 0 { return }
+	if hitmarkerPen == 0 {
+		return
+	}
 	defer deleteObject.Call(hitmarkerPen)
 
 	if skeletonColorIndex >= len(themePens) {
@@ -1778,7 +1787,7 @@ var clientDll uintptr
 			))
 			os.Exit(0)
 		}
-		
+
 		currentHue = math.Mod(currentHue+4.0, 360)
 
 		if gameHwnd == 0 {
@@ -1788,18 +1797,17 @@ var clientDll uintptr
 		hwndForeground, _, _ := getForegroundWindow.Call()
 		isGameFocused := gameHwnd != 0 && hwndForeground == uintptr(gameHwnd)
 
-
-        if !isGameFocused {
-	if wasFocused {
-		fillRectProc.Call(uintptr(memhdc), uintptr(unsafe.Pointer(&rectFull)), bgBrush)
-		win.BitBlt(hdc, 0, 0, int32(screenWidth), int32(screenHeight), memhdc, 0, 0, win.SRCCOPY)
-		gdiFlush.Call()
-		wasFocused = false
-	}
-	time.Sleep(50 * time.Millisecond)
-	continue
-}
-wasFocused = true
+		if !isGameFocused {
+			if wasFocused {
+				fillRectProc.Call(uintptr(memhdc), uintptr(unsafe.Pointer(&rectFull)), bgBrush)
+				win.BitBlt(hdc, 0, 0, int32(screenWidth), int32(screenHeight), memhdc, 0, 0, win.SRCCOPY)
+				gdiFlush.Call()
+				wasFocused = false
+			}
+			time.Sleep(50 * time.Millisecond)
+			continue
+		}
+		wasFocused = true
 
 		curW, _, _ := getSystemMetrics.Call(0)
 		curH, _, _ := getSystemMetrics.Call(1)
@@ -1835,12 +1843,12 @@ wasFocused = true
 				uintptr(swpFlags),
 			)
 		}
-		
-        frameStart := time.Now()
-		
+
+		frameStart := time.Now()
+
 		selectObject.Call(uintptr(memhdc), bgBrush)
-        selectObject.Call(uintptr(memhdc), font)
-        fillRectProc.Call(uintptr(memhdc), uintptr(unsafe.Pointer(&rectFull)), bgBrush)
+		selectObject.Call(uintptr(memhdc), font)
+		fillRectProc.Call(uintptr(memhdc), uintptr(unsafe.Pointer(&rectFull)), bgBrush)
 
 		activeThemePen := themePens[skeletonColorIndex]
 		skeletonColor = activeThemePen
@@ -1873,5 +1881,6 @@ wasFocused = true
 			time.Sleep(time.Millisecond)
 		}
 	}
-	    cleanupResources(hwnd, hdc, memhdc, memBitmap, oldMemBitmap, bgBrush, font, procHandle, themePens...)
+
+	cleanupResources(hwnd, hdc, memhdc, memBitmap, oldMemBitmap, bgBrush, font, procHandle, themePens...)
 }
