@@ -714,7 +714,7 @@ func getEntitiesInfo(procHandle windows.Handle, clientDll uintptr, screenWidth u
 		return entities
 	}
 
-	if hitmarkerRendering {
+	if hitmarkerRendering || hitSoundRendering {
 		var bulletServices uintptr
 		var totalHits int32
 		err = read(procHandle, localPlayerP+offsets.M_pBulletServices, &bulletServices)
@@ -724,7 +724,9 @@ func getEntitiesInfo(procHandle windows.Handle, clientDll uintptr, screenWidth u
 				if lastHits == -1 {
 					lastHits = totalHits
 				} else if totalHits > lastHits {
-					lastHitTime = time.Now()
+					if hitmarkerRendering {
+						lastHitTime = time.Now()
+					}
 					if hitSoundRendering {
 						go playHitSound()
 					}
@@ -1308,7 +1310,8 @@ func drawInGameMenu(hdc win.HDC) {
 			{"[F9] Armor Bar", getStatusLabel(armorBarRendering), armorBarRendering, false, "toggle"},
 			{"[F6] Player Name", getStatusLabel(nameRendering), nameRendering, false, "toggle"},
 			{"[F7] Distance Display", getStatusLabel(distanceRendering), distanceRendering, false, "toggle"},
-			{"[F10] Hitmarker & Sound", getStatusLabel(hitmarkerRendering), hitmarkerRendering, false, "toggle"},
+			{"[F10] Hitmarker", getStatusLabel(hitmarkerRendering), hitmarkerRendering, false, "toggle"},
+			{"[END] Hit Sound", getStatusLabel(hitSoundRendering), hitSoundRendering, false, "toggle"},
 			{"[F12] Bomb Timer", getStatusLabel(bombTimerRendering), bombTimerRendering, false, "toggle"},
 			{"[F8] ESP Theme Color", "[" + currentColor + "]", true, false, "color"},
 
@@ -1331,7 +1334,8 @@ func drawInGameMenu(hdc win.HDC) {
 			{"[F9] Armor Bar", getStatusLabel(armorBarRendering), armorBarRendering, false, "toggle"},
 			{"[F6] Player Name", getStatusLabel(nameRendering), nameRendering, false, "toggle"},
 			{"[F7] Distance Display", getStatusLabel(distanceRendering), distanceRendering, false, "toggle"},
-			{"[F10] Hitmarker & Sound", getStatusLabel(hitmarkerRendering), hitmarkerRendering, false, "toggle"},
+			{"[F10] Hitmarker", getStatusLabel(hitmarkerRendering), hitmarkerRendering, false, "toggle"},
+			{"[END] Hit Sound", getStatusLabel(hitSoundRendering), hitSoundRendering, false, "toggle"},
 			{"[F12] Bomb Timer", getStatusLabel(bombTimerRendering), bombTimerRendering, false, "toggle"},
 			{"[F8] ESP Tema Rengi", "[" + currentColor + "]", true, false, "color"},
 
@@ -1554,8 +1558,11 @@ func listenHotkeys() {
 		}
 		if isKeyPressed(0x79) {
 			hitmarkerRendering = !hitmarkerRendering
-			hitSoundRendering = hitmarkerRendering
 			playBeep(hitmarkerRendering)
+		}
+		if isKeyPressed(0x23) {
+			hitSoundRendering = !hitSoundRendering
+			playBeep(hitSoundRendering)
 		}
 		if isKeyPressed(0x7B) {
 			bombTimerRendering = !bombTimerRendering
@@ -1577,11 +1584,6 @@ func listenHotkeys() {
 		if isKeyPressed(0x21) {
 			resetToDefault(true)
 			playBeep(true)
-		}
-		if isKeyPressed(0x23) {
-			playBeep(false)
-			cleanupResources(0, globalHDC, memhdc, memBitmap, oldMemBitmap, bgBrush, globalFont, globalProcHandle, themePens...)
-			os.Exit(0)
 		}
 
 		time.Sleep(50 * time.Millisecond)
