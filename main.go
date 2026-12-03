@@ -1026,7 +1026,6 @@ func drawBombTimer(hdc win.HDC, procHandle windows.Handle, clientDll uintptr, sc
 		win.Ellipse(hdc, int32(bx)-15, int32(by)-15, int32(bx)+15, int32(by)+15)
 
 		timerStr := fmt.Sprintf("%.1fS", timeLeft)
-		textPtr, _ := windows.UTF16PtrFromString(timerStr)
 		win.SetTextColor(hdc, win.RGB(rCol, gCol, 0))
 		setTextAlign.Call(uintptr(hdc), 0x00000006)
 		drawUTF16Text(hdc, int32(bx), int32(by)-28, timerStr)
@@ -1416,8 +1415,8 @@ func drawInGameMenu(hdc win.HDC) {
 	sepPen, _, _ := createPen.Call(win.PS_SOLID, 1, uintptr(win.RGB(40, 48, 64)))
 	if sepPen != 0 {
 		prevPen, _, _ := selectObject.Call(uintptr(hdc), sepPen)
-		win.MoveToEx(hdc, menuLeft+1, headerBottom, nil)
-		win.LineTo(hdc, menuRight-1, headerBottom)
+		win.MoveToEx(hdc, int(menuLeft+1), int(headerBottom), nil)
+		win.LineTo(hdc, int32(menuRight-1), int32(headerBottom))
 		selectObject.Call(uintptr(hdc), prevPen)
 		deleteObject.Call(sepPen)
 	}
@@ -1448,7 +1447,6 @@ func drawInGameMenu(hdc win.HDC) {
 	brandSub := "_EXTERNAL"
 	subX := titleX + textSize.cx
 	drawUTF16Text(hdc, subX, titleY, brandSub)
-	textOutProc.Call(uintptr(hdc), uintptr(subX), 43, uintptr(unsafe.Pointer(&brandSubUTF16[0])), uintptr(len(brandSubUTF16)-1))
 
 	verText := "v" + currentVersion
 	if strings.HasPrefix(currentVersion, "v") {
