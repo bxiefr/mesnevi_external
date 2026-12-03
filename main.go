@@ -1405,16 +1405,19 @@ func drawInGameMenu(hdc win.HDC) {
 	deleteObject.Call(nullPen)
 	deleteObject.Call(menuBrush)
 
+	headerHeight := int32(38)
+	headerBottom := menuTop + headerHeight
+
 	headerBrush, _, _ := createSolidBrush.Call(uintptr(0x16120f))
-	headerRect := win.RECT{Left: menuLeft + 1, Top: menuTop + 1, Right: menuRight - 1, Bottom: menuTop + 38}
+	headerRect := win.RECT{Left: menuLeft + 1, Top: menuTop + 1, Right: menuRight - 1, Bottom: headerBottom}
 	fillRectProc.Call(uintptr(hdc), uintptr(unsafe.Pointer(&headerRect)), headerBrush)
 	deleteObject.Call(headerBrush)
 
 	sepPen, _, _ := createPen.Call(win.PS_SOLID, 1, uintptr(win.RGB(40, 48, 64)))
 	if sepPen != 0 {
 		prevPen, _, _ := selectObject.Call(uintptr(hdc), sepPen)
-		win.MoveToEx(hdc, menuLeft+1, menuTop+38, nil)
-		win.LineTo(hdc, menuRight-1, menuTop+38)
+		win.MoveToEx(hdc, menuLeft+1, headerBottom, nil)
+		win.LineTo(hdc, menuRight-1, headerBottom)
 		selectObject.Call(uintptr(hdc), prevPen)
 		deleteObject.Call(sepPen)
 	}
@@ -1422,6 +1425,8 @@ func drawInGameMenu(hdc win.HDC) {
 	brandMain := "MESNEVI"
 	brandMainUTF16, _ := windows.UTF16FromString(brandMain)
 	mainLen := len(brandMainUTF16) - 1
+	titleX := menuLeft + 16
+	titleY := menuTop + 13
 
 	var textSize struct {
 		cx int32
@@ -1437,12 +1442,12 @@ func drawInGameMenu(hdc win.HDC) {
 	}
 
 	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(245, 248, 255)))
-	textOutProc.Call(uintptr(hdc), 46, 43, uintptr(unsafe.Pointer(&brandMainUTF16[0])), uintptr(mainLen))
+	drawUTF16Text(hdc, titleX, titleY, brandMain)
 
 	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(0, 200, 255)))
 	brandSub := "_EXTERNAL"
-	brandSubUTF16, _ := windows.UTF16FromString(brandSub)
-	subX := int32(46) + textSize.cx
+	subX := titleX + textSize.cx
+	drawUTF16Text(hdc, subX, titleY, brandSub)
 	textOutProc.Call(uintptr(hdc), uintptr(subX), 43, uintptr(unsafe.Pointer(&brandSubUTF16[0])), uintptr(len(brandSubUTF16)-1))
 
 	verText := "v" + currentVersion
@@ -1454,12 +1459,17 @@ func drawInGameMenu(hdc win.HDC) {
 	drawUTF16Text(hdc, menuRight-12, menuTop+13, verText)
 	setTextAlign.Call(uintptr(hdc), 0)
 
-	startY := int32(75)
+    startY := headerBottom + 7
+	headerX := menuLeft + 15
+	labelX := menuLeft + 25
+	statusX := menuLeft + 230
+	swatchLeft := menuRight - 38
+	swatchRight := menuRight - 12
+
 	for _, item := range items {
 		if item.isHeader {
 			setTextColor.Call(uintptr(hdc), uintptr(win.RGB(140, 150, 170)))
-			headerUTF16, _ := windows.UTF16FromString(item.label)
-			textOutProc.Call(uintptr(hdc), 45, uintptr(startY), uintptr(unsafe.Pointer(&headerUTF16[0])), uintptr(len(headerUTF16)-1))
+			drawUTF16Text(hdc, headerX, startY, item.label)
 			startY += 22
 			continue
 		}
@@ -1469,8 +1479,7 @@ func drawInGameMenu(hdc win.HDC) {
 			labelColor = uintptr(win.RGB(230, 235, 245))
 		}
 		setTextColor.Call(uintptr(hdc), labelColor)
-		labelUTF16, _ := windows.UTF16FromString(item.label)
-		textOutProc.Call(uintptr(hdc), 55, uintptr(startY), uintptr(unsafe.Pointer(&labelUTF16[0])), uintptr(len(labelUTF16)-1))
+		drawUTF16Text(hdc, labelX, startY, item.label)
 
 		var previewColor uintptr
 		switch skeletonColorIndex {
@@ -1507,13 +1516,12 @@ func drawInGameMenu(hdc win.HDC) {
 			}
 		}
 
-		statusUTF16, _ := windows.UTF16FromString(item.status)
-		textOutProc.Call(uintptr(hdc), 260, uintptr(startY), uintptr(unsafe.Pointer(&statusUTF16[0])), uintptr(len(statusUTF16)-1))
+		drawUTF16Text(hdc, statusX, startY, item.status)
 
 		if item.tag == "color" {
 			swatchBrush, _, _ := createSolidBrush.Call(previewColor)
 			if swatchBrush != 0 {
-				swatchRect := win.RECT{Left: 342, Top: startY + 2, Right: 368, Bottom: startY + 16}
+				swatchRect := win.RECT{Left: swatchLeft, Top: startY + 2, Right: swatchRight, Bottom: startY + 16}
 				fillRectProc.Call(uintptr(hdc), uintptr(unsafe.Pointer(&swatchRect)), swatchBrush)
 				deleteObject.Call(swatchBrush)
 			}
@@ -1521,7 +1529,7 @@ func drawInGameMenu(hdc win.HDC) {
 
 		startY += 23
 	}
-
+	
 	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(110, 120, 140)))
 	footer := "[INSERT] Menuyu Gizle / Goster"
 	if isEN {
