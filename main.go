@@ -258,7 +258,6 @@ var (
 
 func init() {
 	runtime.LockOSThread()
-	rand.Seed(time.Now().UnixNano())
 	debug.SetGCPercent(200)
 	cachedHitPath = extractEmbeddedHitSound()
 	loadConfig()
@@ -600,7 +599,7 @@ func generateRandomString(length int) string {
 	const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 	b := make([]byte, length)
 	for i := range b {
-		b[i] = charset[rand.Intn(len(charset))]
+		b[i] = charset[rng.Intn(len(charset))]
 	}
 	return string(b)
 }
@@ -648,6 +647,8 @@ func logAndSleep(message string, err error) {
 	time.Sleep(5 * time.Second)
 }
 
+var rng = rand.New(rand.NewSource(time.Now().UnixNano()))
+
 func drawUTF16Text(hdc win.HDC, x, y int32, text string) {
 	u16, _ := windows.UTF16FromString(text)
 	if len(u16) <= 1 {
@@ -660,6 +661,13 @@ func drawUTF16Text(hdc win.HDC, x, y int32, text string) {
 		uintptr(unsafe.Pointer(&u16[0])),
 		uintptr(len(u16)-1),
 	)
+}
+
+func randomRange(minVal, maxVal int) int {
+	if maxVal <= minVal {
+		return minVal
+	}
+	return minVal + rng.Intn(maxVal-minVal+1)
 }
 
 func worldToScreen(viewMatrix Matrix, position Vector3) (float32, float32) {
