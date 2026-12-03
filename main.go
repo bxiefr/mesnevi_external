@@ -1480,8 +1480,6 @@ func applyAntiOBS() {
 	win.ShowWindow(globalHWND, win.SW_SHOWNA)
 }
 
-func windowProc(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
-
 func initWindow(screenWidth uintptr, screenHeight uintptr) win.HWND {
 	randClassName := generateRandomString(12)
 	randWindowTitle := generateRandomString(16)
