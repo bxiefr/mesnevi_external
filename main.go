@@ -122,6 +122,7 @@ type Config struct {
 	HitmarkerRendering  bool   `json:"hitmarkerRendering"`
 	HitSoundRendering   bool   `json:"hitSoundRendering"`
 	BombTimerRendering  bool   `json:"bombTimerRendering"`
+	AntiOBS             bool   `json:"antiOBS"`
 	SkeletonColorIndex  int    `json:"skeletonColorIndex"`
 	MenuLang            string `json:"menuLang"`
 }
