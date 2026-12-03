@@ -14,10 +14,21 @@ on:
           - 'sezzyaep'
           - 'a2x'
           - 'auto'
+      versions:
+        description: "Guncellenecek/derlenecek surumler: auto (en yeni 2) | latest (en yeni 1) | all (hepsi) | 1.9.0,1.9.1 gibi liste"
+        required: false
+        default: 'auto'
+        type: string
+
+# Ust uste binen calismalar branch push'larini birbirine karistirmasin
+concurrency:
+  group: update-offsets
+  cancel-in-progress: false
 
 env:
-  # Branch'ler boşlukla ayrılır. Yeni sürüm eklemek için sadece burayı güncelle.
-  TARGET_BRANCHES: "v1.9.0 v1.9.1"
+  # "auto" secildiginde (zamanlanmis calisma dahil) islenecek en yeni surum sayisi.
+  # Yeni surum eklemek icin sadece vMAJOR.MINOR.PATCH adli yeni bir branch ac, otomatik algilanir.
+  AUTO_COUNT: "2"
 
 jobs:
   update-offsets:
@@ -32,6 +43,70 @@ jobs:
         with:
           ref: 'cli'
           fetch-depth: 0 # Tüm branch'leri ve geçmişi çekmesini sağlar
+
+      - name: Detect target versions
+        env:
+          EVENT: ${{ github.event_name }}
+          REQUESTED: ${{ inputs.versions }}
+        run: |
+          set -euo pipefail
+
+          # vMAJOR.MINOR.PATCH seklindeki tum branch'ler, kucukten buyuge
+          all="$(git ls-remote --heads origin | sed 's#.*refs/heads/##' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V || true)"
+
+          if [ -z "$all" ]; then
+            echo "::error::vMAJOR.MINOR.PATCH seklinde hicbir branch bulunamadi"
+            exit 1
+          fi
+          echo "Bulunan surumler:"
+          echo "$all"
+
+          # Sitede gosterilen aktif set: her zaman en yeni AUTO_COUNT surum
+          active="$(echo "$all" | tail -n "$AUTO_COUNT")"
+
+          req="$(echo "${REQUESTED:-}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+          # zamanlanmis calisma veya girdi verilmeyen tetiklemeler = auto
+          if [ "$EVENT" != "workflow_dispatch" ] || [ -z "$req" ]; then
+            req="auto"
+          fi
+
+          case "$req" in
+            auto)   selected="$active" ;;
+            latest) selected="$(echo "$all" | tail -n 1)" ;;
+            all)    selected="$all" ;;
+            *)
+              selected=""
+              IFS=',' read -ra wanted <<< "$req"
+              for w in "${wanted[@]}"; do
+                [ -z "$w" ] && continue
+                b="v${w#v}"
+                if echo "$all" | grep -qx "$b"; then
+                  selected="${selected}${b}"$'\n'
+                else
+                  echo "::error::'${w}' icin branch yok (${b}). Mevcut: $(echo $all)"
+                  exit 1
+                fi
+              done
+              ;;
+          esac
+
+          selected="$(printf '%s\n' "$selected" | sed '/^$/d' | sort -uV)"
+          if [ -z "$selected" ]; then
+            echo "::error::Islenecek surum secilmedi"
+            exit 1
+          fi
+
+          # Sonraki adimlar bu degiskenleri kullanir (bosluklu liste)
+          echo "TARGET_BRANCHES=$(echo $selected)" >> "$GITHUB_ENV"
+          echo "ACTIVE_BRANCHES=$(echo $active)" >> "$GITHUB_ENV"
+
+          echo "Islenecek: $(echo $selected)"
+          echo "Sitede gosterilecek: $(echo $active)"
+          {
+            echo "### Islenecek surumler"
+            echo "$selected" | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -178,12 +253,7 @@ jobs:
           for branch in $TARGET_BRANCHES; do
             echo "Processing branch: $branch"
 
-            if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
-              git checkout -B "$branch" "origin/$branch"
-            else
-              echo "origin/$branch yok, cli'den olusturuluyor"
-              git checkout -B "$branch" origin/cli
-            fi
+            git checkout -B "$branch" "origin/$branch"
 
             cp new_offsets.json offsets.json
 
@@ -226,7 +296,7 @@ jobs:
                   return None
               return datetime.fromisoformat(out).astimezone(tz)
 
-          branches = os.environ["TARGET_BRANCHES"].split()
+          branches = os.environ["ACTIVE_BRANCHES"].split()
           entries = []
           offset_times = []
 
@@ -264,17 +334,17 @@ jobs:
           git commit -m "chore: update status.json" || echo "No changes to commit for status.json"
           git push origin cli || (git pull --rebase origin cli && git push origin cli)
 
-      - name: Trigger build workflows
+      - name: Trigger build workflow
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          failed=0
-          for wf in build-go.yml; do
-            echo "Dispatching $wf"
-            curl -fsS -X POST \
-              -H "Accept: application/vnd.github+json" \
-              -H "Authorization: Bearer $GH_TOKEN" \
-              "https://api.github.com/repos/${{ github.repository }}/actions/workflows/$wf/dispatches" \
-              -d '{"ref":"cli"}' || { echo "::error::$wf tetiklenemedi"; failed=1; }
-          done
-          exit $failed
+          # v1.9.0 v1.9.1 -> 1.9.0,1.9.1 (sadece guncellenen surumler derlenir)
+          versions="$(echo "$TARGET_BRANCHES" | sed -E 's/(^| )v/\1/g' | tr ' ' ',')"
+          echo "Dispatching build-go.yml for: $versions"
+
+          payload="$(jq -nc --arg v "$versions" '{ref: "cli", inputs: {versions: $v}}')"
+          curl -fsS -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/workflows/build-go.yml/dispatches" \
+            -d "$payload" || { echo "::error::build-go.yml tetiklenemedi"; exit 1; }
