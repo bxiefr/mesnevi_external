@@ -648,6 +648,20 @@ func logAndSleep(message string, err error) {
 	time.Sleep(5 * time.Second)
 }
 
+func drawUTF16Text(hdc win.HDC, x, y int32, text string) {
+	u16, _ := windows.UTF16FromString(text)
+	if len(u16) <= 1 {
+		return
+	}
+	textOutProc.Call(
+		uintptr(hdc),
+		uintptr(x),
+		uintptr(y),
+		uintptr(unsafe.Pointer(&u16[0])),
+		uintptr(len(u16)-1),
+	)
+}
+
 func worldToScreen(viewMatrix Matrix, position Vector3) (float32, float32) {
 	var screenX float32
 	var screenY float32
@@ -1015,7 +1029,7 @@ func drawBombTimer(hdc win.HDC, procHandle windows.Handle, clientDll uintptr, sc
 		textPtr, _ := windows.UTF16PtrFromString(timerStr)
 		win.SetTextColor(hdc, win.RGB(rCol, gCol, 0))
 		setTextAlign.Call(uintptr(hdc), 0x00000006)
-		textOutProc.Call(uintptr(hdc), uintptr(bx), uintptr(by)-28, uintptr(unsafe.Pointer(textPtr)), uintptr(len(timerStr)))
+		drawUTF16Text(hdc, int32(bx), int32(by)-28, timerStr)
 	}
 }
 
@@ -1161,37 +1175,33 @@ func renderEntityInfo(hdc win.HDC, tPen uintptr, gPen uintptr, oPen uintptr, hPe
 		win.LineTo(hdc, int32(rect.Right)+4, int32(rect.Bottom)+1)
 
 		armorStr := fmt.Sprintf("%d", armor)
-		armorText, _ := windows.UTF16PtrFromString(armorStr)
 		win.SetTextColor(hdc, win.RGB(byte(0), byte(204), byte(255)))
 		setTextAlign.Call(uintptr(hdc), 0x00000000)
-		win.TextOut(hdc, int32(rect.Right)+8, int32(yPos)-4, armorText, int32(len(armorStr)))
+		drawUTF16Text(hdc, int32(rect.Right)+8, int32(yPos)-4, armorStr)
 	}
 
 	if healthTextRendering {
 		hpStr := fmt.Sprintf("%d", hp)
-		text, _ := windows.UTF16PtrFromString(hpStr)
 		win.SetTextColor(hdc, win.RGB(byte(0), byte(255), byte(50)))
 		setTextAlign.Call(uintptr(hdc), 0x00000002)
 		if healthBarRendering {
-			win.TextOut(hdc, int32(rect.Left)-8, int32(int(rect.Bottom)+1-int(float64(int(rect.Bottom)+1-int(rect.Top))*float64(hp)/100.0)), text, int32(len(hpStr)))
+			drawUTF16Text(hdc, int32(rect.Left)-8, int32(int(rect.Bottom)+1-int(float64(int(rect.Bottom)+1-int(rect.Top))*float64(hp)/100.0)), hpStr)
 		} else {
-			win.TextOut(hdc, int32(rect.Left)-4, int32(rect.Top), text, int32(len(hpStr)))
+			drawUTF16Text(hdc, int32(rect.Left)-4, int32(rect.Top), hpStr)
 		}
 	}
 
 	if nameRendering {
-		text, _ := windows.UTF16PtrFromString(name)
 		win.SetTextColor(hdc, win.RGB(byte(255), byte(255), byte(255)))
 		setTextAlign.Call(uintptr(hdc), 0x00000006)
-		win.TextOut(hdc, int32(rect.Left)+int32((int32(rect.Right)-int32(rect.Left))/2), int32(rect.Top)-14, text, int32(len(name)))
+		drawUTF16Text(hdc, int32(rect.Left)+int32((int32(rect.Right)-int32(rect.Left))/2), int32(rect.Top)-14, name)
 	}
 
 	if distanceRendering {
 		distStr := fmt.Sprintf("%.0fm", distance)
-		text, _ := windows.UTF16PtrFromString(distStr)
 		win.SetTextColor(hdc, win.RGB(byte(255), byte(255), byte(150)))
 		setTextAlign.Call(uintptr(hdc), 0x00000006)
-		win.TextOut(hdc, int32(rect.Left)+int32((int32(rect.Right)-int32(rect.Left))/2), int32(rect.Bottom)+2, text, int32(len(distStr)))
+		drawUTF16Text(hdc, int32(rect.Left)+int32((int32(rect.Right)-int32(rect.Left))/2), int32(rect.Bottom)+2, distStr)
 	}
 }
 
@@ -1285,6 +1295,19 @@ func cleanupResources(hwnd win.HWND, hdc win.HDC, memhdc win.HDC, memBitmap win.
 	})
 }
 
+func getMenuHeight(itemCount int, headerCount int) int32 {
+	topY := int32(30)
+	headerBoxHeight := int32(38)
+	topPadding := int32(7)
+	normalItems := int32(itemCount - headerCount)
+	if normalItems < 0 {
+		normalItems = 0
+	}
+	bodyHeight := int32(headerCount)*22 + normalItems*23
+	footerSpace := int32(34)
+	return topY + headerBoxHeight + topPadding + bodyHeight + footerSpace
+}
+
 func drawInGameMenu(hdc win.HDC) {
 	if !menuOpen {
 		return
@@ -1292,67 +1315,6 @@ func drawInGameMenu(hdc win.HDC) {
 
 	setTextAlign.Call(uintptr(hdc), 0)
 	setBkMode.Call(uintptr(hdc), 1)
-
-	menuBrush, _, _ := createSolidBrush.Call(uintptr(0x0b0d12))
-	nullPen, _, _ := createPen.Call(win.PS_NULL, 0, 0)
-
-	oldBrush, _, _ := selectObject.Call(uintptr(hdc), menuBrush)
-	oldPen, _, _ := selectObject.Call(uintptr(hdc), nullPen)
-
-	rectangleProc.Call(uintptr(hdc), 30, 30, 380, 598)
-
-	selectObject.Call(uintptr(hdc), oldPen)
-	selectObject.Call(uintptr(hdc), oldBrush)
-	deleteObject.Call(nullPen)
-	deleteObject.Call(menuBrush)
-
-	headerBrush, _, _ := createSolidBrush.Call(uintptr(0x16120f))
-	headerRect := win.RECT{Left: 31, Top: 31, Right: 379, Bottom: 68}
-	fillRectProc.Call(uintptr(hdc), uintptr(unsafe.Pointer(&headerRect)), headerBrush)
-	deleteObject.Call(headerBrush)
-
-	sepPen, _, _ := createPen.Call(win.PS_SOLID, 1, uintptr(win.RGB(40, 48, 64)))
-	if sepPen != 0 {
-		prevPen, _, _ := selectObject.Call(uintptr(hdc), sepPen)
-		win.MoveToEx(hdc, 31, 68, nil)
-		win.LineTo(hdc, 379, 68)
-		selectObject.Call(uintptr(hdc), prevPen)
-		deleteObject.Call(sepPen)
-	}
-
-	brandMain := "MESNEVI"
-	brandMainUTF16, _ := windows.UTF16FromString(brandMain)
-	mainLen := len(brandMainUTF16) - 1
-
-	var textSize struct {
-		cx int32
-		cy int32
-	}
-	if mainLen > 0 {
-		getTextExtentPoint32.Call(
-			uintptr(hdc),
-			uintptr(unsafe.Pointer(&brandMainUTF16[0])),
-			uintptr(mainLen),
-			uintptr(unsafe.Pointer(&textSize)),
-		)
-	}
-
-	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(245, 248, 255)))
-	textOutProc.Call(uintptr(hdc), 46, 43, uintptr(unsafe.Pointer(&brandMainUTF16[0])), uintptr(mainLen))
-
-	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(0, 200, 255)))
-	brandSub := "_EXTERNAL"
-	brandSubUTF16, _ := windows.UTF16FromString(brandSub)
-	subX := int32(46) + textSize.cx
-	textOutProc.Call(uintptr(hdc), uintptr(subX), 43, uintptr(unsafe.Pointer(&brandSubUTF16[0])), uintptr(len(brandSubUTF16)-1))
-
-	verText := "v" + currentVersion
-	if strings.HasPrefix(currentVersion, "v") {
-		verText = currentVersion
-	}
-	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(130, 145, 170)))
-	verUTF16, _ := windows.UTF16FromString(verText)
-	textOutProc.Call(uintptr(hdc), 322, 43, uintptr(unsafe.Pointer(&verUTF16[0])), uintptr(len(verUTF16)-1))
 
 	currentColor := getCurrentColorName()
 	isEN := menuLang == "en"
@@ -1417,6 +1379,80 @@ func drawInGameMenu(hdc win.HDC) {
 			{"[DELETE] Panic Button", "[ ÇIKIŞ ]", true, false, "panic"},
 		}
 	}
+
+	headerCount := 0
+	for _, it := range items {
+		if it.isHeader {
+			headerCount++
+		}
+	}
+
+	menuLeft := int32(30)
+	menuTop := int32(30)
+	menuRight := int32(380)
+	menuBottom := getMenuHeight(len(items), headerCount)
+
+	menuBrush, _, _ := createSolidBrush.Call(uintptr(0x0b0d12))
+	nullPen, _, _ := createPen.Call(win.PS_NULL, 0, 0)
+
+	oldBrush, _, _ := selectObject.Call(uintptr(hdc), menuBrush)
+	oldPen, _, _ := selectObject.Call(uintptr(hdc), nullPen)
+
+	rectangleProc.Call(uintptr(hdc), uintptr(menuLeft), uintptr(menuTop), uintptr(menuRight), uintptr(menuBottom))
+
+	selectObject.Call(uintptr(hdc), oldPen)
+	selectObject.Call(uintptr(hdc), oldBrush)
+	deleteObject.Call(nullPen)
+	deleteObject.Call(menuBrush)
+
+	headerBrush, _, _ := createSolidBrush.Call(uintptr(0x16120f))
+	headerRect := win.RECT{Left: menuLeft + 1, Top: menuTop + 1, Right: menuRight - 1, Bottom: menuTop + 38}
+	fillRectProc.Call(uintptr(hdc), uintptr(unsafe.Pointer(&headerRect)), headerBrush)
+	deleteObject.Call(headerBrush)
+
+	sepPen, _, _ := createPen.Call(win.PS_SOLID, 1, uintptr(win.RGB(40, 48, 64)))
+	if sepPen != 0 {
+		prevPen, _, _ := selectObject.Call(uintptr(hdc), sepPen)
+		win.MoveToEx(hdc, menuLeft+1, menuTop+38, nil)
+		win.LineTo(hdc, menuRight-1, menuTop+38)
+		selectObject.Call(uintptr(hdc), prevPen)
+		deleteObject.Call(sepPen)
+	}
+
+	brandMain := "MESNEVI"
+	brandMainUTF16, _ := windows.UTF16FromString(brandMain)
+	mainLen := len(brandMainUTF16) - 1
+
+	var textSize struct {
+		cx int32
+		cy int32
+	}
+	if mainLen > 0 {
+		getTextExtentPoint32.Call(
+			uintptr(hdc),
+			uintptr(unsafe.Pointer(&brandMainUTF16[0])),
+			uintptr(mainLen),
+			uintptr(unsafe.Pointer(&textSize)),
+		)
+	}
+
+	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(245, 248, 255)))
+	textOutProc.Call(uintptr(hdc), 46, 43, uintptr(unsafe.Pointer(&brandMainUTF16[0])), uintptr(mainLen))
+
+	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(0, 200, 255)))
+	brandSub := "_EXTERNAL"
+	brandSubUTF16, _ := windows.UTF16FromString(brandSub)
+	subX := int32(46) + textSize.cx
+	textOutProc.Call(uintptr(hdc), uintptr(subX), 43, uintptr(unsafe.Pointer(&brandSubUTF16[0])), uintptr(len(brandSubUTF16)-1))
+
+	verText := "v" + currentVersion
+	if strings.HasPrefix(currentVersion, "v") {
+		verText = currentVersion
+	}
+	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(130, 145, 170)))
+	setTextAlign.Call(uintptr(hdc), 0x00000002)
+	drawUTF16Text(hdc, menuRight-12, menuTop+13, verText)
+	setTextAlign.Call(uintptr(hdc), 0)
 
 	startY := int32(75)
 	for _, item := range items {
@@ -1491,10 +1527,9 @@ func drawInGameMenu(hdc win.HDC) {
 	if isEN {
 		footer = "[INSERT] Hide / Show Menu"
 	}
-	footerUTF16, _ := windows.UTF16FromString(footer)
-	textOutProc.Call(uintptr(hdc), 50, uintptr(startY+5), uintptr(unsafe.Pointer(&footerUTF16[0])), uintptr(len(footerUTF16)-1))
+	drawUTF16Text(hdc, 50, startY+5, footer)
 
-	drawSnakeRGBBorder(hdc, 30, 30, 380, 598)
+	drawSnakeRGBBorder(hdc, menuLeft, menuTop, menuRight, menuBottom)
 }
 
 func windowProc(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
