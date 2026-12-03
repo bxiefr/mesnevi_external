@@ -173,6 +173,9 @@ var (
 	globalFont                 uintptr
 	globalProcHandle           windows.Handle
 	setWindowPosProc           = user32.NewProc("SetWindowPos")
+	healthPens                 [101]uintptr
+	rgbPens                    [360]uintptr
+	penPoolsLoaded             bool
 )
 
 const (
@@ -1057,17 +1060,52 @@ func drawHitmarker(hdc win.HDC, pen uintptr, screenWidth, screenHeight uintptr) 
 	win.LineTo(hdc, int32(centerX-size), int32(centerY+size))
 }
 
-func createDynamicHealthPen(hp int32) uintptr {
+func initPenPools() {
+	if penPoolsLoaded {
+		return
+	}
+	for hp := 0; hp <= 100; hp++ {
+		r := byte((100 - hp) * 255 / 100)
+		g := byte(hp * 255 / 100)
+		color := uintptr(r) | (uintptr(g) << 8)
+		pen, _, _ := createPen.Call(win.PS_SOLID, 2, color)
+		healthPens[hp] = pen
+	}
+	for deg := 0; deg < 360; deg++ {
+		r, g, b := hsvToRGB(float64(deg), 1.0, 1.0)
+		colorRef := uintptr(r) | (uintptr(g) << 8) | (uintptr(b) << 16)
+		pen, _, _ := createPen.Call(win.PS_SOLID, 2, colorRef)
+		rgbPens[deg] = pen
+	}
+	penPoolsLoaded = true
+}
+
+func getHealthPen(hp int32) uintptr {
 	if hp < 0 {
 		hp = 0
 	} else if hp > 100 {
 		hp = 100
 	}
-	r := byte((100 - hp) * 255 / 100)
-	g := byte(hp * 255 / 100)
-	color := uintptr(r) | (uintptr(g) << 8)
-	pen, _, _ := createPen.Call(win.PS_SOLID, 2, color)
-	return pen
+	return healthPens[hp]
+}
+
+func cleanupPenPools() {
+	if !penPoolsLoaded {
+		return
+	}
+	for i := 0; i <= 100; i++ {
+		if healthPens[i] != 0 {
+			deleteObject.Call(healthPens[i])
+			healthPens[i] = 0
+		}
+	}
+	for i := 0; i < 360; i++ {
+		if rgbPens[i] != 0 {
+			deleteObject.Call(rgbPens[i])
+			rgbPens[i] = 0
+		}
+	}
+	penPoolsLoaded = false
 }
 
 func renderEntityInfo(hdc win.HDC, tPen uintptr, gPen uintptr, oPen uintptr, hPen uintptr, aPen uintptr, rect Rectangle, hp int32, armor int32, name string, headPos Vector3, distance float32) {
@@ -1098,11 +1136,12 @@ func renderEntityInfo(hdc win.HDC, tPen uintptr, gPen uintptr, oPen uintptr, hPe
 	}
 
 	if healthBarRendering {
-		dynamicHpPen := createDynamicHealthPen(hp)
-		win.SelectObject(hdc, win.HGDIOBJ(dynamicHpPen))
-		win.MoveToEx(hdc, int(rect.Left)-4, int(rect.Bottom)+1-int(float64(int(rect.Bottom)+1-int(rect.Top))*float64(hp)/100.0), nil)
-		win.LineTo(hdc, int32(rect.Left)-4, int32(rect.Bottom)+1)
-		win.DeleteObject(win.HGDIOBJ(dynamicHpPen))
+		dynamicHpPen := getHealthPen(hp)
+		if dynamicHpPen != 0 {
+			win.SelectObject(hdc, win.HGDIOBJ(dynamicHpPen))
+			win.MoveToEx(hdc, int(rect.Left)-4, int(rect.Bottom)+1-int(float64(int(rect.Bottom)+1-int(rect.Top))*float64(hp)/100.0), nil)
+			win.LineTo(hdc, int32(rect.Left)-4, int32(rect.Bottom)+1)
+		}
 
 		win.SelectObject(hdc, win.HGDIOBJ(oPen))
 		win.MoveToEx(hdc, int(rect.Left)-5, int(rect.Top)-1, nil)
@@ -1197,19 +1236,19 @@ func drawSnakeRGBBorder(hdc win.HDC, left, top, right, bottom int32) {
 
 		rel := math.Mod(headOffset-d+perimeter, perimeter)
 		hue := math.Mod(360.0-(rel/perimeter)*trailHueSpan+currentHue, 360.0)
-		r, g, b := hsvToRGB(hue, 1.0, 1.0)
-		colorRef := uintptr(r) | (uintptr(g) << 8) | (uintptr(b) << 16)
+		hueIdx := int(hue) % 360
+		if hueIdx < 0 {
+			hueIdx += 360
+		}
 
-		pen, _, _ := createPen.Call(win.PS_SOLID, 2, colorRef)
+		pen := rgbPens[hueIdx]
 		if pen != 0 {
 			prevPen, _, _ := selectObject.Call(uintptr(hdc), pen)
 			win.MoveToEx(hdc, int(x1), int(y1), nil)
 			win.LineTo(hdc, x2, y2)
 			selectObject.Call(uintptr(hdc), prevPen)
-			deleteObject.Call(pen)
 		}
 	}
-}
 
 var cleanupOnce sync.Once
 
@@ -1241,6 +1280,7 @@ func cleanupResources(hwnd win.HWND, hdc win.HDC, memhdc win.HDC, memBitmap win.
 		if procHandle != 0 && procHandle != windows.InvalidHandle {
 			windows.CloseHandle(procHandle)
 		}
+		cleanupPenPools()
 	})
 }
 
@@ -1795,6 +1835,8 @@ func main() {
 		return
 	}
 	defer deleteObject.Call(hitmarkerPen)
+
+	initPenPools()
 
 	if skeletonColorIndex >= len(themePens) {
 		skeletonColorIndex = 0
