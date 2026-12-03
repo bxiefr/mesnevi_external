@@ -1249,6 +1249,7 @@ func drawSnakeRGBBorder(hdc win.HDC, left, top, right, bottom int32) {
 			selectObject.Call(uintptr(hdc), prevPen)
 		}
 	}
+}
 
 var cleanupOnce sync.Once
 
