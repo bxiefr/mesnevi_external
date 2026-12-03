@@ -230,6 +230,16 @@ var (
 	bombPlantTime time.Time
 )
 
+const (
+	wdaNone               = uintptr(0x00000000)
+	wdaExcludeFromCapture = uintptr(0x00000011)
+)
+
+var (
+	antiOBS    bool = true
+	globalHWND win.HWND
+)
+
 var (
 	bgBrush            uintptr
 	outlinePen         uintptr
@@ -459,6 +469,7 @@ func saveConfig() {
 		HitmarkerRendering:  hitmarkerRendering,
 		HitSoundRendering:   hitSoundRendering,
 		BombTimerRendering:  bombTimerRendering,
+		AntiOBS:             antiOBS,
 		SkeletonColorIndex:  skeletonColorIndex,
 		MenuLang:            menuLang,
 	}
@@ -508,6 +519,7 @@ func loadConfig() {
 	hitmarkerRendering = cfg.HitmarkerRendering
 	hitSoundRendering = cfg.HitSoundRendering
 	bombTimerRendering = cfg.BombTimerRendering
+	antiOBS = cfg.AntiOBS
 	skeletonColorIndex = cfg.SkeletonColorIndex
 	menuLang = cfg.MenuLang
 
@@ -527,6 +539,7 @@ func resetToDefault(persist bool) {
 	hitmarkerRendering = true
 	hitSoundRendering = true
 	bombTimerRendering = true
+	antiOBS = true
 	skeletonColorIndex = 0
 	if len(themePens) > 0 {
 		skeletonColor = themePens[0]
@@ -1244,7 +1257,7 @@ func drawInGameMenu(hdc win.HDC) {
 	oldBrush, _, _ := selectObject.Call(uintptr(hdc), menuBrush)
 	oldPen, _, _ := selectObject.Call(uintptr(hdc), nullPen)
 
-	rectangleProc.Call(uintptr(hdc), 30, 30, 380, 575)
+	rectangleProc.Call(uintptr(hdc), 30, 30, 380, 598)
 
 	selectObject.Call(uintptr(hdc), oldPen)
 	selectObject.Call(uintptr(hdc), oldBrush)
@@ -1331,6 +1344,7 @@ func drawInGameMenu(hdc win.HDC) {
 
 			{"--- SYSTEM & CONTROLS ---", "", false, true, ""},
 			{"[HOME] Menu Language", "[ EN ]", true, false, "lang"},
+			{"[PGDN] Anti-OBS", getStatusLabel(antiOBS), antiOBS, false, "toggle"},
 			{"[PGUP] Reset Default", "[ RESET ]", true, false, "reset"},
 			{"[F11] Save Config", "[ SAVE ]", true, false, "save"},
 			{"[DELETE] Panic Button", "[ EXIT ]", true, false, "panic"},
@@ -1355,6 +1369,7 @@ func drawInGameMenu(hdc win.HDC) {
 
 			{"--- SİSTEM & KONTROL ---", "", false, true, ""},
 			{"[HOME] Menü Dili", "[ TR ]", true, false, "lang"},
+			{"[PGDN] Anti-OBS", getStatusLabel(antiOBS), antiOBS, false, "toggle"},
 			{"[PGUP] Varsayılana Dön", "[ SIFIRLA ]", true, false, "reset"},
 			{"[F11] Config Kaydet", "[ KAYDET ]", true, false, "save"},
 			{"[DELETE] Panic Button", "[ ÇIKIŞ ]", true, false, "panic"},
@@ -1437,7 +1452,7 @@ func drawInGameMenu(hdc win.HDC) {
 	footerUTF16, _ := windows.UTF16FromString(footer)
 	textOutProc.Call(uintptr(hdc), 50, uintptr(startY+5), uintptr(unsafe.Pointer(&footerUTF16[0])), uintptr(len(footerUTF16)-1))
 
-	drawSnakeRGBBorder(hdc, 30, 30, 380, 575)
+	drawSnakeRGBBorder(hdc, 30, 30, 380, 598)
 }
 
 func windowProc(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
@@ -1451,6 +1466,21 @@ func windowProc(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 		return win.DefWindowProc(hwnd, msg, wParam, lParam)
 	}
 }
+
+func applyAntiOBS() {
+	if globalHWND == 0 {
+		return
+	}
+	affinity := wdaNone
+	if antiOBS {
+		affinity = wdaExcludeFromCapture
+	}
+	setWindowDisplayAffinity.Call(uintptr(globalHWND), affinity)
+	win.ShowWindow(globalHWND, win.SW_HIDE)
+	win.ShowWindow(globalHWND, win.SW_SHOWNA)
+}
+
+func windowProc(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 
 func initWindow(screenWidth uintptr, screenHeight uintptr) win.HWND {
 	randClassName := generateRandomString(12)
@@ -1599,6 +1629,11 @@ func listenHotkeys() {
 			resetToDefault(true)
 			playBeep(true)
 		}
+		if isKeyPressed(0x22) {
+			antiOBS = !antiOBS
+			applyAntiOBS()
+			playBeep(antiOBS)
+		}
 
 		time.Sleep(50 * time.Millisecond)
 	}
@@ -1664,6 +1699,7 @@ func main() {
 		logAndSleep("Error creating window", fmt.Errorf("%v", win.GetLastError()))
 		return
 	}
+	globalHWND = hwnd
 	defer win.DestroyWindow(hwnd)
 	win.ShowWindow(hwnd, win.SW_HIDE)
 
@@ -1707,6 +1743,7 @@ func main() {
 		time.Sleep(500 * time.Millisecond)
 	}
 
+	applyAntiOBS()
 	win.ShowWindow(hwnd, win.SW_SHOWDEFAULT)
 
 	procHandle, err := getProcessHandle(pid)
