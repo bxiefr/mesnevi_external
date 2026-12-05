@@ -1878,39 +1878,47 @@ func main() {
 
 	var pid uint32
 	var err error
-	dots := 0
+	spinnerStep := 0
+	const statusWidth = 64
 	for {
 		pid, err = getCachedCS2PID()
 		if err == nil && pid != 0 {
+			clearSpinnerLine(statusWidth)
 			fmt.Print(consoleText(
-				"\r\x1b[32m[*] cs2.exe bulundu!     \x1b[0m\n",
-				"\r\x1b[32m[*] cs2.exe found!       \x1b[0m\n",
+				"\x1b[32m[*] cs2.exe bulundu!\x1b[0m\n",
+				"\x1b[32m[*] cs2.exe found!\x1b[0m\n",
 			))
 			break
 		}
-		dots = (dots % 4) + 1
-		dotStr := strings.Repeat(".", dots) + strings.Repeat(" ", 4-dots)
-		fmt.Printf(consoleText(
-			"\r\x1b[33m[*] cs2.exe bekleniyor %s\x1b[0m",
-			"\r\x1b[33m[*] Waiting for cs2.exe %s\x1b[0m",
-		), dotStr)
+		printSpinnerLine(
+			"\x1b[33m[*] cs2.exe bekleniyor",
+			"\x1b[33m[*] Waiting for cs2.exe",
+			spinnerStep,
+			statusWidth,
+		)
+		spinnerStep++
 		time.Sleep(500 * time.Millisecond)
 	}
 
 	var clientDll uintptr
+	spinnerStep = 0
 	for {
 		clientDll, err = getModuleBaseAddress(int(pid), "client.dll")
 		if err == nil && clientDll != 0 {
+			clearSpinnerLine(statusWidth)
 			fmt.Print(consoleText(
-				"\r\x1b[32m[*] client.dll bulundu!    \x1b[0m\n",
-				"\r\x1b[32m[*] client.dll found!      \x1b[0m\n",
+				"\x1b[32m[*] client.dll bulundu!\x1b[0m\n",
+				"\x1b[32m[*] client.dll found!\x1b[0m\n",
 			))
 			break
 		}
-		fmt.Printf(consoleText(
-			"\r\x1b[33m[*] client.dll bekleniyor \x1b[0m",
-			"\r\x1b[33m[*] Waiting for client.dll \x1b[0m",
-		))
+		printSpinnerLine(
+			"\x1b[33m[*] client.dll bekleniyor",
+			"\x1b[33m[*] Waiting for client.dll",
+			spinnerStep,
+			statusWidth,
+		)
+		spinnerStep++
 		time.Sleep(500 * time.Millisecond)
 	}
 
@@ -2107,6 +2115,21 @@ func main() {
 			time.Sleep(time.Millisecond)
 		}
 	}
+
+	func printSpinnerLine(trBase, enBase string, step int, width int) {
+	dots := strings.Repeat(".", (step%4)+1)
+	trLine := trBase + dots
+	enLine := enBase + dots
+	msg := consoleText(trLine, enLine)
+	if len(msg) < width {
+		msg += strings.Repeat(" ", width-len(msg))
+	}
+	fmt.Print("\r" + msg)
+}
+
+func clearSpinnerLine(width int) {
+	fmt.Print("\r" + strings.Repeat(" ", width) + "\r")
+}
 
 	cleanupResources(hwnd, hdc, memhdc, memBitmap, oldMemBitmap, bgBrush, font, procHandle, themePens...)
 }
