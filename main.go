@@ -1926,6 +1926,11 @@ func main() {
 	applyAntiOBS()
 	win.ShowWindow(hwnd, win.SW_SHOWDEFAULT)
 
+	fmt.Print(consoleText(
+		"\x1b[32m[*] Overlay başlatıldı!\x1b[0m\n",
+		"\x1b[32m[*] Overlay started!\x1b[0m\n",
+	))
+
 	procHandle, err := getProcessHandle(int(pid))
 	if err != nil {
 		logAndSleep("Error getting process handle", err)
