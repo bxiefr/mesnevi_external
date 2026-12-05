@@ -265,22 +265,28 @@ func init() {
 
 func checkForUpdates() {
 	if exe, err := os.Executable(); err == nil {
-    os.Remove(exe + ".old")
-}
+		_ = os.Remove(exe + ".old")
+	}
 	if currentVersion == "dev" {
 		return
 	}
 
 	apiURL := fmt.Sprintf("https://api.github.com/repos/%s/releases/tags/%s", githubRepo, currentVersion)
 
+	req, err := http.NewRequest(http.MethodGet, apiURL, nil)
+	if err != nil {
+		return
+	}
+	req.Header.Set("User-Agent", "mesnevi-updater")
+
 	client := &http.Client{Timeout: 5 * time.Second}
-	resp, err := client.Get(apiURL)
+	resp, err := client.Do(req)
 	if err != nil {
 		return
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode != 200 {
+	if resp.StatusCode != http.StatusOK {
 		return
 	}
 
@@ -339,7 +345,6 @@ func checkForUpdates() {
 		return
 	}
 
-	downloaded := false
 	for _, asset := range release.Assets {
 		name := strings.ToLower(asset.Name)
 		if strings.HasPrefix(name, "mesnevi") && strings.HasSuffix(name, ".exe") {
@@ -348,82 +353,112 @@ func checkForUpdates() {
 				"\x1b[36m[*] Downloading update...\x1b[0m\n",
 			))
 			downloadAndUpdate(asset.BrowserDownloadURL)
-			downloaded = true
-			break
+			return
 		}
 	}
 
-	if !downloaded {
-		fmt.Print(consoleText(
-			"\x1b[31m[-] Release içinde indirilecek .exe bulunamadı.\x1b[0m\n",
-			"\x1b[31m[-] No .exe asset found in the release.\x1b[0m\n",
-		))
+	fmt.Print(consoleText(
+		"\x1b[31m[-] Release içinde indirilecek .exe bulunamadı.\x1b[0m\n",
+		"\x1b[31m[-] No .exe asset found in the release.\x1b[0m\n",
+	))
+}
+
+func verifyDownloadedFile(path string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
 	}
+	if info.Size() <= 0 {
+		return fmt.Errorf("downloaded file is empty")
+	}
+	return nil
+}
+
+func startUpdatedProcess(exePath string) error {
+	cmd := exec.Command(exePath, os.Args[1:]...)
+	cmd.Stdin = os.Stdin
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	return cmd.Start()
 }
 
 func downloadAndUpdate(downloadURL string) {
-    exePath, err := os.Executable()
-    if err != nil {
-        fmt.Println("[-] Exe yolu alınamadı:", err)
-        return
-    }
-    exePath, _ = filepath.EvalSymlinks(exePath)
+	exePath, err := os.Executable()
+	if err != nil {
+		fmt.Println("[-] Exe yolu alınamadı:", err)
+		return
+	}
+	if resolved, evalErr := filepath.EvalSymlinks(exePath); evalErr == nil {
+		exePath = resolved
+	}
 
-    tmpPath := exePath + ".new"
-    oldPath := exePath + ".old"
+	tmpPath := exePath + ".new"
+	oldPath := exePath + ".old"
 
-    client := &http.Client{Timeout: 2 * time.Minute}
-    resp, err := client.Get(downloadURL)
-    if err != nil {
-        fmt.Println("[-] İndirme hatası:", err)
-        return
-    }
-    defer resp.Body.Close()
+	req, err := http.NewRequest(http.MethodGet, downloadURL, nil)
+	if err != nil {
+		fmt.Println("[-] İstek oluşturulamadı:", err)
+		return
+	}
+	req.Header.Set("User-Agent", "mesnevi-updater")
 
-    if resp.StatusCode != 200 {
-        fmt.Println("[-] İndirme başarısız, HTTP:", resp.StatusCode)
-        return
-    }
+	client := &http.Client{Timeout: 2 * time.Minute}
+	resp, err := client.Do(req)
+	if err != nil {
+		fmt.Println("[-] İndirme hatası:", err)
+		return
+	}
+	defer resp.Body.Close()
 
-    out, err := os.Create(tmpPath)
-    if err != nil {
-        fmt.Println("[-] Geçici dosya oluşturulamadı:", err)
-        return
-    }
-    _, err = io.Copy(out, resp.Body)
-    out.Close()
-    if err != nil {
-        os.Remove(tmpPath)
-        fmt.Println("[-] Dosya yazma hatası:", err)
-        return
-    }
+	if resp.StatusCode != http.StatusOK {
+		fmt.Println("[-] İndirme başarısız, HTTP:", resp.StatusCode)
+		return
+	}
 
-    os.Remove(oldPath)
-    if err := os.Rename(exePath, oldPath); err != nil {
-        fmt.Println("[-] Eski exe yeniden adlandırılamadı:", err)
-        os.Remove(tmpPath)
-        return
-    }
-    if err := os.Rename(tmpPath, exePath); err != nil {
-        fmt.Println("[-] Yeni exe yerine konamadı:", err)
-        os.Rename(oldPath, exePath) // geri al
-        return
-    }
+	out, err := os.Create(tmpPath)
+	if err != nil {
+		fmt.Println("[-] Geçici dosya oluşturulamadı:", err)
+		return
+	}
 
-    fmt.Println("[+] Güncellendi, yeniden başlatılıyor...")
+	_, copyErr := io.Copy(out, resp.Body)
+	closeErr := out.Close()
+	if copyErr != nil || closeErr != nil {
+		_ = os.Remove(tmpPath)
+		fmt.Println("[-] Dosya yazma hatası:", copyErr)
+		return
+	}
 
-    cmd := exec.Command(exePath, os.Args[1:]...)
-    cmd.Stdin = os.Stdin
-    cmd.Stdout = os.Stdout
-    cmd.Stderr = os.Stderr
-    if err := cmd.Run(); err != nil {
-        if exitErr, ok := err.(*exec.ExitError); ok {
-            os.Exit(exitErr.ExitCode())
-        }
-        fmt.Println("[-] Yeni sürüm başlatılamadı:", err)
-        os.Exit(1)
-    }
-    os.Exit(0)
+	if err := verifyDownloadedFile(tmpPath); err != nil {
+		_ = os.Remove(tmpPath)
+		fmt.Println("[-] İndirilen dosya geçersiz:", err)
+		return
+	}
+
+	_ = os.Remove(oldPath)
+	if err := os.Rename(exePath, oldPath); err != nil {
+		_ = os.Remove(tmpPath)
+		fmt.Println("[-] Eski exe yeniden adlandırılamadı:", err)
+		return
+	}
+
+	if err := os.Rename(tmpPath, exePath); err != nil {
+		_ = os.Rename(oldPath, exePath)
+		_ = os.Remove(tmpPath)
+		fmt.Println("[-] Yeni exe yerine konamadı:", err)
+		return
+	}
+
+	fmt.Println("[+] Güncellendi, yeniden başlatılıyor...")
+
+	if err := startUpdatedProcess(exePath); err != nil {
+		fmt.Println("[-] Yeni sürüm başlatılamadı:", err)
+		_ = os.Remove(exePath)
+		_ = os.Rename(oldPath, exePath)
+		return
+	}
+
+	os.Exit(0)
 }
 
 func getConfigPath() string {
@@ -668,6 +703,48 @@ func randomRange(minVal, maxVal int) int {
 		return minVal
 	}
 	return minVal + rng.Intn(maxVal-minVal+1)
+}
+
+var (
+	lastProcessCheck time.Time
+	cachedCS2PID     uint32
+)
+
+func getCachedCS2PID() uint32 {
+	if cachedCS2PID != 0 && time.Since(lastProcessCheck) < time.Second {
+		return cachedCS2PID
+	}
+	lastProcessCheck = time.Now()
+	pid := findProcessId("cs2.exe")
+	cachedCS2PID = pid
+	return pid
+}
+
+func resetCachedCS2PID() {
+	cachedCS2PID = 0
+	lastProcessCheck = time.Time{}
+}
+
+func restartCurrentExecutable(exePath string) error {
+	cmd := exec.Command(exePath, os.Args[1:]...)
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	cmd.Stdin = os.Stdin
+	return cmd.Start()
+}
+
+func saveDownloadedBinary(tempPath, targetPath string, data []byte) error {
+	if len(data) == 0 {
+		return fmt.Errorf("empty binary payload")
+	}
+	if err := os.WriteFile(tempPath, data, 0o755); err != nil {
+		return err
+	}
+	if err := os.Rename(tempPath, targetPath); err != nil {
+		_ = os.Remove(tempPath)
+		return err
+	}
+	return nil
 }
 
 func worldToScreen(viewMatrix Matrix, position Vector3) (float32, float32) {
@@ -1766,7 +1843,7 @@ func isProcessExited(procHandle windows.Handle) bool {
 			return true
 		}
 	}
-	pid, err := findProcessId("cs2.exe")
+	pid, err := getCachedCS2PID()
 	return err != nil || pid == 0
 }
 
@@ -1798,8 +1875,8 @@ func main() {
 	var err error
 	dots := 0
 	for {
-		pid, err = findProcessId("cs2.exe")
-		if err == nil && pid != 0 {
+		pid, err = getCachedCS2PID()
+	    if err == nil && pid != 0 {
 			fmt.Print(consoleText(
 				"\r\x1b[32m[*] cs2.exe bulundu!     \x1b[0m\n",
 				"\r\x1b[32m[*] cs2.exe found!       \x1b[0m\n",
