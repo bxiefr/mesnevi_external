@@ -1,4 +1,4 @@
-name: Auto Update Offsets
+name: Auto Update Offsets legacy
 
 on:
   schedule:
