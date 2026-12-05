@@ -1637,6 +1637,133 @@ func drawInGameMenu(hdc win.HDC) {
 	drawSnakeRGBBorder(hdc, menuLeft, menuTop, menuRight, menuBottom)
 }
 
+func getSpectators(procHandle windows.Handle, clientDll uintptr, offsets Offset) []string {
+	var spectators []string
+	if !spectatorListRendering || offsets.M_pObserverServices == 0 || offsets.M_hObserverTarget == 0 {
+		return spectators
+	}
+
+	var entityList uintptr
+	if err := read(procHandle, clientDll+offsets.DwEntityList, &entityList); err != nil || !isValidPtr(entityList) {
+		return spectators
+	}
+
+	var localPlayerP uintptr
+	if err := read(procHandle, clientDll+offsets.DwLocalPlayerPawn, &localPlayerP); err != nil || !isValidPtr(localPlayerP) {
+		return spectators
+	}
+
+	var localController uintptr
+	for i := 0; i < 64; i++ {
+		var listEntry uintptr
+		if err := read(procHandle, entityList+uintptr((8*(i&0x7FFF)>>9)+16), &listEntry); err != nil || !isValidPtr(listEntry) {
+			continue
+		}
+
+		var ctrl uintptr
+		if err := read(procHandle, listEntry+uintptr(112)*uintptr(i&0x1FF), &ctrl); err != nil || !isValidPtr(ctrl) {
+			continue
+		}
+
+		var pawnHandle uint32
+		if err := read(procHandle, ctrl+offsets.M_hPlayerPawn, &pawnHandle); err != nil || pawnHandle == 0 {
+			continue
+		}
+
+		var pawnEntry uintptr
+		if err := read(procHandle, entityList+uintptr(0x8*((pawnHandle&0x7FFF)>>9)+16), &pawnEntry); err != nil || !isValidPtr(pawnEntry) {
+			continue
+		}
+
+		var pawn uintptr
+		if err := read(procHandle, pawnEntry+uintptr(112)*uintptr(pawnHandle&0x1FF), &pawn); err != nil || !isValidPtr(pawn) {
+			continue
+		}
+
+		if pawn == localPlayerP {
+			localController = ctrl
+			break
+		}
+	}
+
+	for i := 0; i < 64; i++ {
+		var listEntry uintptr
+		if err := read(procHandle, entityList+uintptr((8*(i&0x7FFF)>>9)+16), &listEntry); err != nil || !isValidPtr(listEntry) {
+			continue
+		}
+
+		var ctrl uintptr
+		if err := read(procHandle, listEntry+uintptr(112)*uintptr(i&0x1FF), &ctrl); err != nil || !isValidPtr(ctrl) {
+			continue
+		}
+
+		var pawnHandle uint32
+		if err := read(procHandle, ctrl+offsets.M_hPlayerPawn, &pawnHandle); err != nil || pawnHandle == 0 {
+			continue
+		}
+
+		var pawnEntry uintptr
+		if err := read(procHandle, entityList+uintptr(0x8*((pawnHandle&0x7FFF)>>9)+16), &pawnEntry); err != nil || !isValidPtr(pawnEntry) {
+			continue
+		}
+
+		var pawn uintptr
+		if err := read(procHandle, pawnEntry+uintptr(112)*uintptr(pawnHandle&0x1FF), &pawn); err != nil || !isValidPtr(pawn) {
+			continue
+		}
+
+		if pawn == localPlayerP {
+			continue
+		}
+
+		var obsServices uintptr
+		if err := read(procHandle, pawn+offsets.M_pObserverServices, &obsServices); err != nil || !isValidPtr(obsServices) {
+			continue
+		}
+
+		var targetHandle uint32
+		if err := read(procHandle, obsServices+offsets.M_hObserverTarget, &targetHandle); err != nil || targetHandle == 0 || targetHandle == 0xFFFFFFFF {
+			continue
+		}
+
+		var targetEntry uintptr
+		if err := read(procHandle, entityList+uintptr(0x8*((targetHandle&0x7FFF)>>9)+16), &targetEntry); err != nil || !isValidPtr(targetEntry) {
+			continue
+		}
+
+		var targetObj uintptr
+		if err := read(procHandle, targetEntry+uintptr(112)*uintptr(targetHandle&0x1FF), &targetObj); err != nil || !isValidPtr(targetObj) {
+			continue
+		}
+
+		if targetObj != localPlayerP && targetObj != localController {
+			continue
+		}
+
+		var nameAddr uintptr
+		var rawName string
+		if err := read(procHandle, ctrl+offsets.M_sSanitizedPlayerName, &nameAddr); err != nil || !isValidPtr(nameAddr) {
+			continue
+		}
+		if err := read(procHandle, nameAddr, &rawName); err != nil || rawName == "" {
+			continue
+		}
+
+		var b strings.Builder
+		for _, c := range rawName {
+			if unicode.IsLetter(c) || unicode.IsDigit(c) || unicode.IsPunct(c) || unicode.IsSpace(c) {
+				b.WriteRune(c)
+			}
+		}
+		cleanName := strings.TrimSpace(b.String())
+		if cleanName != "" {
+			spectators = append(spectators, cleanName)
+		}
+	}
+
+	return spectators
+}
+
 func drawSpectatorList(hdc win.HDC, spectators []string) {
 	if !spectatorListRendering {
 		return
