@@ -109,6 +109,7 @@ type Offset struct {
 	M_flC4Blow             uintptr `json:"m_flC4Blow"`
 	M_pObserverServices    uintptr `json:"m_pObserverServices"`
 	M_hObserverTarget      uintptr `json:"m_hObserverTarget"`
+	M_hPawn uintptr `json:"m_hPawn"`
 }
 
 type Config struct {
@@ -1654,7 +1655,7 @@ func getSpectators(procHandle windows.Handle, clientDll uintptr, offsets Offset)
 	}
 
 	var localController uintptr
-	for i := 0; i < 64; i++ {
+	for i := 1; i <= 64; i++ {
 		var listEntry uintptr
 		if err := read(procHandle, entityList+uintptr((8*(i&0x7FFF)>>9)+16), &listEntry); err != nil || !isValidPtr(listEntry) {
 			continue
@@ -1686,7 +1687,12 @@ func getSpectators(procHandle windows.Handle, clientDll uintptr, offsets Offset)
 		}
 	}
 
-	for i := 0; i < 64; i++ {
+	pawnOffset := offsets.M_hPawn
+	if pawnOffset == 0 {
+		pawnOffset = offsets.M_hPlayerPawn
+	}
+
+	for i := 1; i <= 64; i++ {
 		var listEntry uintptr
 		if err := read(procHandle, entityList+uintptr((8*(i&0x7FFF)>>9)+16), &listEntry); err != nil || !isValidPtr(listEntry) {
 			continue
@@ -1697,8 +1703,12 @@ func getSpectators(procHandle windows.Handle, clientDll uintptr, offsets Offset)
 			continue
 		}
 
+		if ctrl == localController {
+			continue
+		}
+
 		var pawnHandle uint32
-		if err := read(procHandle, ctrl+offsets.M_hPlayerPawn, &pawnHandle); err != nil || pawnHandle == 0 {
+		if err := read(procHandle, ctrl+pawnOffset, &pawnHandle); err != nil || pawnHandle == 0 || pawnHandle == 0xFFFFFFFF {
 			continue
 		}
 
@@ -1709,10 +1719,6 @@ func getSpectators(procHandle windows.Handle, clientDll uintptr, offsets Offset)
 
 		var pawn uintptr
 		if err := read(procHandle, pawnEntry+uintptr(112)*uintptr(pawnHandle&0x1FF), &pawn); err != nil || !isValidPtr(pawn) {
-			continue
-		}
-
-		if pawn == localPlayerP {
 			continue
 		}
 
@@ -1736,7 +1742,7 @@ func getSpectators(procHandle windows.Handle, clientDll uintptr, offsets Offset)
 			continue
 		}
 
-		if targetObj != localPlayerP && targetObj != localController {
+		if targetObj != localPlayerP && (localController == 0 || targetObj != localController) {
 			continue
 		}
 
