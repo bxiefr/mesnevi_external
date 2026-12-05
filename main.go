@@ -1899,7 +1899,7 @@ func main() {
 
 	var clientDll uintptr
 	for {
-		clientDLL, err := getModuleBaseAddress(int(pid), "client.dll")
+		clientDLL, err = getModuleBaseAddress(int(pid), "client.dll")
 		if err == nil && clientDll != 0 {
 			fmt.Print(consoleText(
 				"\r\x1b[32m[*] client.dll bulundu!    \x1b[0m\n",
@@ -2017,7 +2017,7 @@ func main() {
 		currentHue = math.Mod(currentHue+4.0, 360)
 
 		if gameHwnd == 0 {
-			gameHwnd := findGameWindow(int(pid))
+			gameHwnd = findGameWindow(int(pid))
 		}
 
 		hwndForeground, _, _ := getForegroundWindow.Call()
