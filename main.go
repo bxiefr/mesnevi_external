@@ -1440,7 +1440,7 @@ func drawInGameMenu(hdc win.HDC) {
 			{"[F10] Hitmarker", getStatusLabel(hitmarkerRendering), hitmarkerRendering, false, "toggle"},
 			{"[END] Hit Sound", getStatusLabel(hitSoundRendering), hitSoundRendering, false, "toggle"},
 			{"[F12] Bomb Timer", getStatusLabel(bombTimerRendering), bombTimerRendering, false, "toggle"},
-			{"[F1 + P] Spectator List", getStatusLabel(spectatorListRendering), spectatorListRendering, false, "toggle"},
+			{"[CTRL + P] Spectator List", getStatusLabel(spectatorListRendering), spectatorListRendering, false, "toggle"},
 			{"[F8] ESP Theme Color", "[" + currentColor + "]", true, false, "color"},
 
 			{"--- SYSTEM & CONTROLS ---", "", false, true, ""},
@@ -1466,7 +1466,7 @@ func drawInGameMenu(hdc win.HDC) {
 			{"[F10] Hitmarker", getStatusLabel(hitmarkerRendering), hitmarkerRendering, false, "toggle"},
 			{"[END] Hit Sound", getStatusLabel(hitSoundRendering), hitSoundRendering, false, "toggle"},
 			{"[F12] Bomb Timer", getStatusLabel(bombTimerRendering), bombTimerRendering, false, "toggle"},
-			{"[F1 + P] İzleyici Listesi", getStatusLabel(spectatorListRendering), spectatorListRendering, false, "toggle"},
+			{"[CTRL + P] İzleyici Listesi", getStatusLabel(spectatorListRendering), spectatorListRendering, false, "toggle"},
 			{"[F8] ESP Tema Rengi", "[" + currentColor + "]", true, false, "color"},
 
 			{"--- SİSTEM & KONTROL ---", "", false, true, ""},
@@ -1988,10 +1988,10 @@ func listenHotkeys() {
 			bombTimerRendering = !bombTimerRendering
 			playBeep(bombTimerRendering)
 		}
-		if isKeyDown(0x70) && isKeyPressed(0x50) {
-			spectatorListRendering = !spectatorListRendering
-			playBeep(spectatorListRendering)
-		}
+		if isKeyDown(0x11) && isKeyPressed(0x50) {
+	        spectatorListRendering = !spectatorListRendering
+	        playBeep(spectatorListRendering)
+        }
 		if isKeyPressed(0x7A) {
 			saveConfig()
 			playBeep(true)
