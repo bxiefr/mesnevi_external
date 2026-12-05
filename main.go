@@ -710,14 +710,18 @@ var (
 	cachedCS2PID     uint32
 )
 
-func getCachedCS2PID() uint32 {
+func getCachedCS2PID() (uint32, error) {
 	if cachedCS2PID != 0 && time.Since(lastProcessCheck) < time.Second {
-		return cachedCS2PID
+		return cachedCS2PID, nil
 	}
 	lastProcessCheck = time.Now()
-	pid := findProcessId("cs2.exe")
+	pid, err := findProcessId("cs2.exe")
+	if err != nil || pid == 0 {
+		cachedCS2PID = 0
+		return 0, err
+	}
 	cachedCS2PID = pid
-	return pid
+	return pid, nil
 }
 
 func resetCachedCS2PID() {
