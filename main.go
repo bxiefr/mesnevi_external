@@ -2116,7 +2116,10 @@ func main() {
 		}
 	}
 
-	func printSpinnerLine(trBase, enBase string, step int, width int) {
+	cleanupResources(hwnd, hdc, memhdc, memBitmap, oldMemBitmap, bgBrush, font, procHandle, themePens...)
+}
+
+func printSpinnerLine(trBase, enBase string, step int, width int) {
 	dots := strings.Repeat(".", (step%4)+1)
 	trLine := trBase + dots
 	enLine := enBase + dots
@@ -2129,7 +2132,4 @@ func main() {
 
 func clearSpinnerLine(width int) {
 	fmt.Print("\r" + strings.Repeat(" ", width) + "\r")
-}
-
-	cleanupResources(hwnd, hdc, memhdc, memBitmap, oldMemBitmap, bgBrush, font, procHandle, themePens...)
 }
