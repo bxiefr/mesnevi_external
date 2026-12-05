@@ -1899,7 +1899,7 @@ func main() {
 
 	var clientDll uintptr
 	for {
-		clientDLL, err = getModuleBaseAddress(int(pid), "client.dll")
+		clientDll, err = getModuleBaseAddress(int(pid), "client.dll")
 		if err == nil && clientDll != 0 {
 			fmt.Print(consoleText(
 				"\r\x1b[32m[*] client.dll bulundu!    \x1b[0m\n",
