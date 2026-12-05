@@ -1899,7 +1899,7 @@ func main() {
 
 	var clientDll uintptr
 	for {
-		clientDll, err = getModuleBaseAddress(pid, "client.dll")
+		clientDLL, err := getModuleBaseAddress(int(pid), "client.dll")
 		if err == nil && clientDll != 0 {
 			fmt.Print(consoleText(
 				"\r\x1b[32m[*] client.dll bulundu!    \x1b[0m\n",
@@ -1917,7 +1917,7 @@ func main() {
 	applyAntiOBS()
 	win.ShowWindow(hwnd, win.SW_SHOWDEFAULT)
 
-	procHandle, err := getProcessHandle(pid)
+	procHandle, err := getProcessHandle(int(pid))
 	if err != nil {
 		logAndSleep("Error getting process handle", err)
 		return
@@ -1982,7 +1982,7 @@ func main() {
 
 	var msg win.MSG
 
-	gameHwnd := findGameWindow(pid)
+	gameHwnd := findGameWindow(int(pid))
 
 	memhdcRaw, _, _ := createCompatibleDC.Call(uintptr(hdc))
 	memhdc = win.HDC(memhdcRaw)
@@ -2017,7 +2017,7 @@ func main() {
 		currentHue = math.Mod(currentHue+4.0, 360)
 
 		if gameHwnd == 0 {
-			gameHwnd = findGameWindow(pid)
+			gameHwnd := findGameWindow(int(pid))
 		}
 
 		hwndForeground, _, _ := getForegroundWindow.Call()
