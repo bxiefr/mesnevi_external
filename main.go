@@ -315,8 +315,8 @@ func checkForUpdates() {
 	), remoteStamp, remoteTimeStr)
 
 	fmt.Printf(consoleText(
-		"\x1b[36m[DEBUG] Local  BuildStamp: %d (%s)\x1b[0m\n",
-		"\x1b[36m[DEBUG] Local  BuildStamp: %d (%s)\x1b[0m\n",
+		"\x1b[36m[DEBUG] Local  BuildStamp: %d (%s)\x1b[0m\n\n",
+		"\x1b[36m[DEBUG] Local  BuildStamp: %d (%s)\x1b[0m\n\n",
 	), localStamp, localTimeStr)
 
 	if remoteStamp <= localStamp {
@@ -1854,8 +1854,8 @@ func isProcessExited(procHandle windows.Handle) bool {
 
 func main() {
 	enableConsoleColors()
+	clearConsoleScreen()
 	checkForUpdates()
-	time.Sleep(5 * time.Second)
 
 	setPriorityClass.Call(uintptr(windows.CurrentProcess()), 0x00008000)
 	go listenHotkeys()
@@ -1884,7 +1884,7 @@ func main() {
 	for {
 		pid, err = getCachedCS2PID()
 		if err == nil && pid != 0 {
-			clearConsoleScreen()
+			clearSpinnerLine(statusWidth)
 			fmt.Print(consoleText(
 				"\x1b[32m[*] cs2.exe bulundu!\x1b[0m\n",
 				"\x1b[32m[*] cs2.exe found!\x1b[0m\n",
