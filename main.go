@@ -1855,6 +1855,7 @@ func isProcessExited(procHandle windows.Handle) bool {
 func main() {
 	enableConsoleColors()
 	checkForUpdates()
+	clearConsoleScreen()
 
 	setPriorityClass.Call(uintptr(windows.CurrentProcess()), 0x00008000)
 	go listenHotkeys()
@@ -2132,4 +2133,8 @@ func printSpinnerLine(trBase, enBase string, step int, width int) {
 
 func clearSpinnerLine(width int) {
 	fmt.Print("\r" + strings.Repeat(" ", width) + "\r")
+}
+
+func clearConsoleScreen() {
+	fmt.Print("\x1b[2J\x1b[3J\x1b[H")
 }
