@@ -107,6 +107,8 @@ type Offset struct {
 	M_pBulletServices      uintptr `json:"m_pBulletServices"`
 	M_totalHitsOnServer    uintptr `json:"m_totalHitsOnServer"`
 	M_flC4Blow             uintptr `json:"m_flC4Blow"`
+	M_pObserverServices    uintptr `json:"m_pObserverServices"`
+	M_hObserverTarget      uintptr `json:"m_hObserverTarget"`
 }
 
 type Config struct {
@@ -122,6 +124,7 @@ type Config struct {
 	HitmarkerRendering  bool   `json:"hitmarkerRendering"`
 	HitSoundRendering   bool   `json:"hitSoundRendering"`
 	BombTimerRendering  bool   `json:"bombTimerRendering"`
+	SpectatorListRendering bool   `json:"spectatorListRendering"`
 	AntiOBS             bool   `json:"antiOBS"`
 	SkeletonColorIndex  int    `json:"skeletonColorIndex"`
 	MenuLang            string `json:"menuLang"`
@@ -222,6 +225,7 @@ var (
 	hitmarkerRendering  bool    = true
 	hitSoundRendering   bool    = true
 	bombTimerRendering  bool    = true
+	spectatorListRendering bool = true
 	menuOpen            bool    = true
 	frameDelay          uint32  = 15
 	currentHue          float64 = 0
@@ -507,6 +511,7 @@ func saveConfig() {
 		HitmarkerRendering:  hitmarkerRendering,
 		HitSoundRendering:   hitSoundRendering,
 		BombTimerRendering:  bombTimerRendering,
+		SpectatorListRendering: spectatorListRendering,
 		AntiOBS:             antiOBS,
 		SkeletonColorIndex:  skeletonColorIndex,
 		MenuLang:            menuLang,
@@ -557,6 +562,7 @@ func loadConfig() {
 	hitmarkerRendering = cfg.HitmarkerRendering
 	hitSoundRendering = cfg.HitSoundRendering
 	bombTimerRendering = cfg.BombTimerRendering
+	spectatorListRendering = cfg.SpectatorListRendering
 	antiOBS = cfg.AntiOBS
 	skeletonColorIndex = cfg.SkeletonColorIndex
 	menuLang = cfg.MenuLang
@@ -577,6 +583,7 @@ func resetToDefault(persist bool) {
 	hitmarkerRendering = true
 	hitSoundRendering = true
 	bombTimerRendering = true
+	spectatorListRendering = true
 	antiOBS = true
 	skeletonColorIndex = 0
 	if len(themePens) > 0 {
@@ -1433,6 +1440,7 @@ func drawInGameMenu(hdc win.HDC) {
 			{"[F10] Hitmarker", getStatusLabel(hitmarkerRendering), hitmarkerRendering, false, "toggle"},
 			{"[END] Hit Sound", getStatusLabel(hitSoundRendering), hitSoundRendering, false, "toggle"},
 			{"[F12] Bomb Timer", getStatusLabel(bombTimerRendering), bombTimerRendering, false, "toggle"},
+			{"[-] Spectator List", getStatusLabel(spectatorListRendering), spectatorListRendering, false, "toggle"},
 			{"[F8] ESP Theme Color", "[" + currentColor + "]", true, false, "color"},
 
 			{"--- SYSTEM & CONTROLS ---", "", false, true, ""},
@@ -1458,6 +1466,7 @@ func drawInGameMenu(hdc win.HDC) {
 			{"[F10] Hitmarker", getStatusLabel(hitmarkerRendering), hitmarkerRendering, false, "toggle"},
 			{"[END] Hit Sound", getStatusLabel(hitSoundRendering), hitSoundRendering, false, "toggle"},
 			{"[F12] Bomb Timer", getStatusLabel(bombTimerRendering), bombTimerRendering, false, "toggle"},
+			{"[-] İzleyici Listesi", getStatusLabel(spectatorListRendering), spectatorListRendering, false, "toggle"},
 			{"[F8] ESP Tema Rengi", "[" + currentColor + "]", true, false, "color"},
 
 			{"--- SİSTEM & KONTROL ---", "", false, true, ""},
@@ -1628,6 +1637,70 @@ func drawInGameMenu(hdc win.HDC) {
 	drawSnakeRGBBorder(hdc, menuLeft, menuTop, menuRight, menuBottom)
 }
 
+func drawSpectatorList(hdc win.HDC, spectators []string) {
+	if !spectatorListRendering {
+		return
+	}
+
+	setTextAlign.Call(uintptr(hdc), 0)
+	setBkMode.Call(uintptr(hdc), 1)
+
+	isEN := menuLang == "en"
+	title := "İZLEYİCİLER"
+	emptyText := "Kimse izlemiyor"
+	if isEN {
+		title = "SPECTATORS"
+		emptyText = "No spectators"
+	}
+
+	left := int32(30)
+	if menuOpen {
+		left = int32(392)
+	}
+	top := int32(30)
+	width := int32(210)
+	right := left + width
+
+	rowCount := len(spectators)
+	if rowCount == 0 {
+		rowCount = 1
+	}
+	headerH := int32(30)
+	bottom := top + headerH + int32(rowCount)*21 + 10
+
+	panelBrush, _, _ := createSolidBrush.Call(uintptr(0x0b0d12))
+	borderPen, _, _ := createPen.Call(win.PS_SOLID, 1, uintptr(win.RGB(40, 48, 64)))
+
+	oldBrush, _, _ := selectObject.Call(uintptr(hdc), panelBrush)
+	oldPen, _, _ := selectObject.Call(uintptr(hdc), borderPen)
+	rectangleProc.Call(uintptr(hdc), uintptr(left), uintptr(top), uintptr(right), uintptr(bottom))
+	selectObject.Call(uintptr(hdc), oldPen)
+	selectObject.Call(uintptr(hdc), oldBrush)
+	deleteObject.Call(borderPen)
+	deleteObject.Call(panelBrush)
+
+	headerBrush, _, _ := createSolidBrush.Call(uintptr(0x16120f))
+	headerRect := win.RECT{Left: left + 1, Top: top + 1, Right: right - 1, Bottom: top + headerH}
+	fillRectProc.Call(uintptr(hdc), uintptr(unsafe.Pointer(&headerRect)), headerBrush)
+	deleteObject.Call(headerBrush)
+
+	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(0, 200, 255)))
+	drawUTF16Text(hdc, left+12, top+8, title)
+
+	y := top + headerH + 7
+	if len(spectators) == 0 {
+		setTextColor.Call(uintptr(hdc), uintptr(win.RGB(130, 140, 160)))
+		drawUTF16Text(hdc, left+12, y, emptyText)
+		return
+	}
+
+	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(235, 240, 250)))
+	for _, name := range spectators {
+		drawUTF16Text(hdc, left+12, y, name)
+		y += 21
+	}
+}
+
 func windowProc(hwnd win.HWND, msg uint32, wParam, lParam uintptr) uintptr {
 	switch msg {
 	case win.WM_TIMER:
@@ -1782,6 +1855,10 @@ func listenHotkeys() {
 		if isKeyPressed(0x7B) {
 			bombTimerRendering = !bombTimerRendering
 			playBeep(bombTimerRendering)
+		}
+		if isKeyPressed(0x6D) {
+			spectatorListRendering = !spectatorListRendering
+			playBeep(spectatorListRendering)
 		}
 		if isKeyPressed(0x7A) {
 			saveConfig()
@@ -2110,6 +2187,9 @@ func main() {
 
 		drawBombTimer(win.HDC(memhdc), procHandle, clientDll, screenWidth, screenHeight, offsets)
 		drawInGameMenu(win.HDC(memhdc))
+
+		spectators := getSpectators(procHandle, clientDll, offsets)
+		drawSpectatorList(win.HDC(memhdc), spectators)
 
 		win.BitBlt(hdc, 0, 0, int32(screenWidth), int32(screenHeight), win.HDC(memhdc), 0, 0, win.SRCCOPY)
 		gdiFlush.Call()
