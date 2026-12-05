@@ -1925,10 +1925,9 @@ func initWindow(screenWidth uintptr, screenHeight uintptr) win.HWND {
 
 func isKeyPressed(vKey int) bool {
 	ret, _, _ := GetAsyncKeyState.Call(uintptr(vKey))
-	return (ret & 0x0001) != 0
+	return (ret & 0x8000) != 0
 }
-	
-var procGetAsyncKeyState = user32.NewProc("GetAsyncKeyState")
+
 
 func isKeyDown(vKey int) bool {
 	ret, _, _ := getAsyncKeyState.Call(uintptr(vKey))
