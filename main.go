@@ -329,8 +329,8 @@ func checkForUpdates() {
 
 	shortTimeStr := time.Unix(remoteStamp, 0).Format("2006-01-02 15:04")
 	fmt.Printf(consoleText(
-		"\n\x1b[33m[!] Yeni build bulundu (%s). Güncellemek ister misin? [Y/N]: \x1b[0m",
-		"\n\x1b[33m[!] New build found (%s). Do you want to update? [Y/N]: \x1b[0m",
+		"\x1b[33m[!] Yeni build bulundu (%s). Güncellemek ister misin? [Y/N]: \x1b[0m",
+		"\x1b[33m[!] New build found (%s). Do you want to update? [Y/N]: \x1b[0m",
 	), shortTimeStr)
 
 	var choice string
