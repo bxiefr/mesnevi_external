@@ -1928,9 +1928,8 @@ func isKeyPressed(vKey int) bool {
 	return (ret & 0x8000) != 0
 }
 
-
 func isKeyDown(vKey int) bool {
-	ret, _, _ := getAsyncKeyState.Call(uintptr(vKey))
+	ret, _, _ := GetAsyncKeyState.Call(uintptr(vKey))
 	return (ret & 0x8000) != 0
 }
 
