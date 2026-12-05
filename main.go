@@ -716,12 +716,13 @@ func getCachedCS2PID() (uint32, error) {
 	}
 	lastProcessCheck = time.Now()
 	pid, err := findProcessId("cs2.exe")
-	if err != nil || pid == 0 {
+	if err != nil || pid <= 0 {
 		cachedCS2PID = 0
 		return 0, err
 	}
-	cachedCS2PID = pid
-	return pid, nil
+	uPid := uint32(pid)
+	cachedCS2PID = uPid
+	return uPid, nil
 }
 
 func resetCachedCS2PID() {
@@ -1875,12 +1876,12 @@ func main() {
 
 	win.SetTimer(hwnd, 1, frameDelay, 0)
 
-	var pid int
+	var pid uint32
 	var err error
 	dots := 0
 	for {
 		pid, err = getCachedCS2PID()
-	    if err == nil && pid != 0 {
+		if err == nil && pid != 0 {
 			fmt.Print(consoleText(
 				"\r\x1b[32m[*] cs2.exe bulundu!     \x1b[0m\n",
 				"\r\x1b[32m[*] cs2.exe found!       \x1b[0m\n",
