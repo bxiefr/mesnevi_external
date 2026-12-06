@@ -109,7 +109,9 @@ type Offset struct {
 	M_flC4Blow             uintptr `json:"m_flC4Blow"`
 	M_pObserverServices    uintptr `json:"m_pObserverServices"`
 	M_hObserverTarget      uintptr `json:"m_hObserverTarget"`
-	M_hPawn uintptr `json:"m_hPawn"`
+	M_flFlashDuration      uintptr `json:"m_flFlashDuration"`
+	M_flFlashMaxAlpha      uintptr `json:"m_flFlashMaxAlpha"`
+	M_hPawn                uintptr `json:"m_hPawn"`
 }
 
 type Config struct {
@@ -1770,6 +1772,45 @@ func getSpectators(procHandle windows.Handle, clientDll uintptr, offsets Offset)
 	return spectators
 }
 
+func getFlashRemaining(procHandle windows.Handle, pawn uintptr, offsets Offset) float32 {
+	if pawn == 0 || offsets.M_flFlashDuration == 0 {
+		return 0
+	}
+	var flashDur float32
+	if err := read(procHandle, pawn+offsets.M_flFlashDuration, &flashDur); err != nil {
+		return 0
+	}
+	if flashDur <= 0 || flashDur > 10 {
+		return 0
+	}
+	return flashDur
+}
+
+func drawFlashBar(hdc win.HDC, x, y, width int32, flashSec float32) {
+	if flashSec <= 0 {
+		return
+	}
+	maxSec := float32(3.5)
+	ratio := flashSec / maxSec
+	if ratio > 1.0 {
+		ratio = 1.0
+	}
+	barH := int32(5)
+	fillW := int32(float32(width) * ratio)
+
+	bgBrush, _, _ := createSolidBrush.Call(uintptr(win.RGB(20, 24, 32)))
+	bgRect := win.RECT{Left: x, Top: y, Right: x + width, Bottom: y + barH}
+	fillRectProc.Call(uintptr(hdc), uintptr(unsafe.Pointer(&bgRect)), bgBrush)
+	deleteObject.Call(bgBrush)
+
+	if fillW > 0 {
+		fgBrush, _, _ := createSolidBrush.Call(uintptr(win.RGB(0, 220, 255)))
+		fgRect := win.RECT{Left: x, Top: y, Right: x + fillW, Bottom: y + barH}
+		fillRectProc.Call(uintptr(hdc), uintptr(unsafe.Pointer(&fgRect)), fgBrush)
+		deleteObject.Call(fgBrush)
+	}
+}
+
 func drawSpectatorList(hdc win.HDC, spectators []string) {
 	if !spectatorListRendering {
 		return
@@ -2329,9 +2370,23 @@ func main() {
 		spectators := getSpectators(procHandle, clientDll, offsets)
 		drawSpectatorList(win.HDC(memhdc), spectators)
 
+		var flashPawn uintptr
+		if offsets.DwLocalPlayerPawn != 0 {
+			if err := read(procHandle, clientDll+offsets.DwLocalPlayerPawn, &flashPawn); err == nil && isValidPtr(flashPawn) {
+				localFlashSec := getFlashRemaining(procHandle, flashPawn, offsets)
+				if localFlashSec > 0 {
+					flashLeft := int32(30)
+					if menuOpen {
+						flashLeft = int32(392)
+					}
+					drawFlashBar(win.HDC(memhdc), flashLeft, 115, 210, localFlashSec)
+				}
+			}
+		}
+
 		win.BitBlt(hdc, 0, 0, int32(screenWidth), int32(screenHeight), win.HDC(memhdc), 0, 0, win.SRCCOPY)
 		gdiFlush.Call()
-
+		
 		elapsed := time.Since(frameStart)
 		if elapsed < targetFrame {
 			time.Sleep(targetFrame - elapsed)
