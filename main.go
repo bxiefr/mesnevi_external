@@ -182,6 +182,9 @@ var (
 	healthPens                 [101]uintptr
 	rgbPens                    [360]uintptr
 	penPoolsLoaded             bool
+	flashTrackActive           bool
+	flashTrackStart            time.Time
+	flashTrackTotal            float32
 )
 
 const (
@@ -1774,16 +1777,35 @@ func getSpectators(procHandle windows.Handle, clientDll uintptr, offsets Offset)
 
 func getFlashRemaining(procHandle windows.Handle, pawn uintptr, offsets Offset) float32 {
 	if pawn == 0 || offsets.M_flFlashDuration == 0 {
+		flashTrackActive = false
 		return 0
 	}
+
 	var flashDur float32
 	if err := read(procHandle, pawn+offsets.M_flFlashDuration, &flashDur); err != nil {
+		flashTrackActive = false
 		return 0
 	}
-	if flashDur <= 0 || flashDur > 10 {
+
+	if flashDur <= 0.05 || flashDur > 15 {
+		flashTrackActive = false
 		return 0
 	}
-	return flashDur
+
+	if !flashTrackActive || math.Abs(float64(flashDur-flashTrackTotal)) > 0.25 {
+		flashTrackActive = true
+		flashTrackStart = time.Now()
+		flashTrackTotal = flashDur
+	}
+
+	elapsed := float32(time.Since(flashTrackStart).Seconds())
+	remaining := flashTrackTotal - elapsed
+	if remaining <= 0 {
+		flashTrackActive = false
+		return 0
+	}
+
+	return remaining
 }
 
 func drawFlashBar(hdc win.HDC, x, y, width int32, flashSec float32) {
