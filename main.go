@@ -185,6 +185,7 @@ var (
 	flashTrackActive           bool
 	flashTrackStart            time.Time
 	flashTrackTotal            float32
+	lastFlashRaw               float32
 )
 
 const (
@@ -1778,16 +1779,19 @@ func getSpectators(procHandle windows.Handle, clientDll uintptr, offsets Offset)
 func getFlashRemaining(procHandle windows.Handle, pawn uintptr, offsets Offset) float32 {
 	if pawn == 0 || offsets.M_flFlashDuration == 0 {
 		flashTrackActive = false
+		lastFlashRaw = 0
 		return 0
 	}
 
 	var flashDur float32
 	if err := read(procHandle, pawn+offsets.M_flFlashDuration, &flashDur); err != nil {
 		flashTrackActive = false
+		lastFlashRaw = 0
 		return 0
 	}
 
 	if flashDur <= 0.05 || flashDur > 15 {
+		lastFlashRaw = 0
 		if !flashTrackActive {
 			return 0
 		}
@@ -1800,28 +1804,38 @@ func getFlashRemaining(procHandle windows.Handle, pawn uintptr, offsets Offset) 
 		return remaining
 	}
 
+	isNewFlash := math.Abs(float64(flashDur-lastFlashRaw)) > 0.15
+	lastFlashRaw = flashDur
+
+	if isNewFlash {
+		if !flashTrackActive {
+			flashTrackActive = true
+			flashTrackStart = time.Now()
+			flashTrackTotal = flashDur
+			return flashDur
+		}
+
+		elapsed := float32(time.Since(flashTrackStart).Seconds())
+		currentRem := flashTrackTotal - elapsed
+		if flashDur > currentRem+0.35 {
+			flashTrackStart = time.Now()
+			flashTrackTotal = flashDur
+			return flashDur
+		}
+	}
+
 	if !flashTrackActive {
-		flashTrackActive = true
-		flashTrackStart = time.Now()
-		flashTrackTotal = flashDur
-		return flashDur
+		return 0
 	}
 
 	elapsed := float32(time.Since(flashTrackStart).Seconds())
-	currentRemaining := flashTrackTotal - elapsed
-
-	if flashDur > currentRemaining+0.4 {
-		flashTrackStart = time.Now()
-		flashTrackTotal = flashDur
-		return flashDur
-	}
-
-	if currentRemaining <= 0 {
+	remaining := flashTrackTotal - elapsed
+	if remaining <= 0 {
 		flashTrackActive = false
 		return 0
 	}
 
-	return currentRemaining
+	return remaining
 }
 
 func drawFlashBar(hdc win.HDC, x, y, width int32, flashSec float32) {
