@@ -1788,24 +1788,40 @@ func getFlashRemaining(procHandle windows.Handle, pawn uintptr, offsets Offset) 
 	}
 
 	if flashDur <= 0.05 || flashDur > 15 {
-		flashTrackActive = false
-		return 0
+		if !flashTrackActive {
+			return 0
+		}
+		elapsed := float32(time.Since(flashTrackStart).Seconds())
+		remaining := flashTrackTotal - elapsed
+		if remaining <= 0 {
+			flashTrackActive = false
+			return 0
+		}
+		return remaining
 	}
 
-	if !flashTrackActive || math.Abs(float64(flashDur-flashTrackTotal)) > 0.25 {
+	if !flashTrackActive {
 		flashTrackActive = true
 		flashTrackStart = time.Now()
 		flashTrackTotal = flashDur
+		return flashDur
 	}
 
 	elapsed := float32(time.Since(flashTrackStart).Seconds())
-	remaining := flashTrackTotal - elapsed
-	if remaining <= 0 {
+	currentRemaining := flashTrackTotal - elapsed
+
+	if flashDur > currentRemaining+0.4 {
+		flashTrackStart = time.Now()
+		flashTrackTotal = flashDur
+		return flashDur
+	}
+
+	if currentRemaining <= 0 {
 		flashTrackActive = false
 		return 0
 	}
 
-	return remaining
+	return currentRemaining
 }
 
 func drawFlashBar(hdc win.HDC, x, y, width int32, flashSec float32) {
