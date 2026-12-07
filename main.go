@@ -85,6 +85,8 @@ type Entity struct {
 	HeadPos  Vector3
 	Distance float32
 	Rect     Rectangle
+	Offscreen    bool
+	OffscreenPos Vector2
 }
 
 type Offset struct {
@@ -128,6 +130,7 @@ type Config struct {
 	HitSoundRendering   bool   `json:"hitSoundRendering"`
 	BombTimerRendering  bool   `json:"bombTimerRendering"`
 	SpectatorListRendering bool   `json:"spectatorListRendering"`
+	ArrowRendering      bool   `json:"arrowRendering"`
 	AntiOBS             bool   `json:"antiOBS"`
 	SkeletonColorIndex  int    `json:"skeletonColorIndex"`
 	MenuLang            string `json:"menuLang"`
@@ -233,6 +236,7 @@ var (
 	hitSoundRendering   bool    = true
 	bombTimerRendering  bool    = true
 	spectatorListRendering bool = true
+	arrowRendering      bool = true
 	menuOpen            bool    = true
 	frameDelay          uint32  = 15
 	currentHue          float64 = 0
@@ -518,6 +522,7 @@ func saveConfig() {
 		HitmarkerRendering:  hitmarkerRendering,
 		HitSoundRendering:   hitSoundRendering,
 		BombTimerRendering:  bombTimerRendering,
+		ArrowRendering:      arrowRendering,
 		SpectatorListRendering: spectatorListRendering,
 		AntiOBS:             antiOBS,
 		SkeletonColorIndex:  skeletonColorIndex,
@@ -570,6 +575,7 @@ func loadConfig() {
 	hitSoundRendering = cfg.HitSoundRendering
 	bombTimerRendering = cfg.BombTimerRendering
 	spectatorListRendering = cfg.SpectatorListRendering
+	arrowRendering = cfg.ArrowRendering
 	antiOBS = cfg.AntiOBS
 	skeletonColorIndex = cfg.SkeletonColorIndex
 	menuLang = cfg.MenuLang
@@ -591,6 +597,7 @@ func resetToDefault(persist bool) {
 	hitSoundRendering = true
 	bombTimerRendering = true
 	spectatorListRendering = true
+	ArrowRendering= true
 	antiOBS = true
 	skeletonColorIndex = 0
 	if len(themePens) > 0 {
@@ -782,6 +789,29 @@ func worldToScreen(viewMatrix Matrix, position Vector3) (float32, float32) {
 	y := cachedScreenHeight / 2
 	x += 0.5 * screenX * cachedScreenWidth + 0.5
 	y -= 0.5 * screenY * cachedScreenHeight + 0.5
+	return x, y
+}
+
+func worldToScreenOffscreen(viewMatrix Matrix, position Vector3) (float32, float32) {
+	screenX := viewMatrix[0][0]*position.X + viewMatrix[0][1]*position.Y + viewMatrix[0][2]*position.Z + viewMatrix[0][3]
+	screenY := viewMatrix[1][0]*position.X + viewMatrix[1][1]*position.Y + viewMatrix[1][2]*position.Z + viewMatrix[1][3]
+	w := viewMatrix[3][0]*position.X + viewMatrix[3][1]*position.Y + viewMatrix[3][2]*position.Z + viewMatrix[3][3]
+
+	if math.Abs(float64(w)) < 0.0001 {
+		return cachedScreenWidth * 0.5, cachedScreenHeight * 0.5
+	}
+
+	invw := 1.0 / w
+	nx := screenX * invw
+	ny := screenY * invw
+
+	if w < 0 {
+		nx = -nx
+		ny = -ny
+	}
+
+	x := cachedScreenWidth*0.5 + 0.5*nx*cachedScreenWidth
+	y := cachedScreenHeight*0.5 - 0.5*ny*cachedScreenHeight
 	return x, y
 }
 
@@ -1039,12 +1069,19 @@ func getEntitiesInfo(procHandle windows.Handle, clientDll uintptr, screenWidth u
 		if !isFinite32(screenPosHeadX) || !isFinite32(screenPosHeadTopY) || !isFinite32(screenPosHeadBottomY) || !isFinite32(screenPosFeetX) || !isFinite32(screenPosFeetY) || !isFinite32(screenPosBoxTop) {
 			continue
 		}
-		if screenPosHeadX <= -1 || screenPosFeetY <= -1 || screenPosHeadX >= float32(screenWidth) || screenPosHeadTopY >= float32(screenHeight) {
+
+		isOffscreen := screenPosHeadX <= 0 || screenPosFeetY <= 0 || screenPosHeadX >= float32(screenWidth) || screenPosHeadTopY >= float32(screenHeight)
+		offX, offY := worldToScreenOffscreen(viewMatrix, entityOrigin)
+		if !isFinite32(offX) || !isFinite32(offY) {
 			continue
 		}
-		boxHeight := screenPosFeetY - screenPosBoxTop
-		if boxHeight <= 1 {
-			continue
+
+		if !isOffscreen {
+			boxHeight := screenPosFeetY - screenPosBoxTop
+			if boxHeight <= 1 {
+				continue
+			}
+			tempEntity.Rect = Rectangle{screenPosBoxTop, screenPosFeetX - boxHeight/4, screenPosFeetX + boxHeight/4, screenPosFeetY}
 		}
 
 		tempEntity.Health = entityHealth
@@ -1055,7 +1092,8 @@ func getEntitiesInfo(procHandle windows.Handle, clientDll uintptr, screenWidth u
 		tempEntity.Position = Vector2{screenPosFeetX, screenPosFeetY}
 		tempEntity.Bones = entityBones
 		tempEntity.HeadPos = Vector3{screenPosHeadX, screenPosHeadTopY, screenPosHeadBottomY}
-		tempEntity.Rect = Rectangle{screenPosBoxTop, screenPosFeetX - boxHeight/4, screenPosFeetX + boxHeight/4, screenPosFeetY}
+		tempEntity.Offscreen = isOffscreen
+		tempEntity.OffscreenPos = Vector2{offX, offY}
 
 		entities = append(entities, tempEntity)
 	}
@@ -1863,6 +1901,39 @@ func drawFlashBar(hdc win.HDC, x, y, width int32, flashSec float32) {
 	}
 }
 
+func drawOffscreenArrow(hdc win.HDC, screenW, screenH, targetX, targetY float32, color win.COLORREF) {
+	cx := screenW * 0.5
+	cy := screenH * 0.5
+	dx := targetX - cx
+	dy := targetY - cy
+
+	angle := math.Atan2(float64(dy), float64(dx))
+	radius := float64(140)
+
+	tipX := int32(cx + float32(math.Cos(angle)*radius))
+	tipY := int32(cy + float32(math.Sin(angle)*radius))
+
+	leftAngle := angle + 2.55
+	rightAngle := angle - 2.55
+	size := float64(12)
+
+	leftX := int32(float64(tipX) + math.Cos(leftAngle)*size)
+	leftY := int32(float64(tipY) + math.Sin(leftAngle)*size)
+	rightX := int32(float64(tipX) + math.Cos(rightAngle)*size)
+	rightY := int32(float64(tipY) + math.Sin(rightAngle)*size)
+
+	pen, _, _ := createPen.Call(win.PS_SOLID, 2, uintptr(color))
+	oldPen, _, _ := selectObject.Call(uintptr(hdc), pen)
+
+	gdi32.NewProc("MoveToEx").Call(uintptr(hdc), uintptr(tipX), uintptr(tipY), 0)
+	gdi32.NewProc("LineTo").Call(uintptr(hdc), uintptr(leftX), uintptr(leftY))
+	gdi32.NewProc("MoveToEx").Call(uintptr(hdc), uintptr(tipX), uintptr(tipY), 0)
+	gdi32.NewProc("LineTo").Call(uintptr(hdc), uintptr(rightX), uintptr(rightY))
+
+	selectObject.Call(uintptr(hdc), oldPen)
+	deleteObject.Call(pen)
+}
+
 func drawSpectatorList(hdc win.HDC, spectators []string) {
 	if !spectatorListRendering {
 		return
@@ -2082,6 +2153,10 @@ func listenHotkeys() {
 		if isKeyPressed(0x23) {
 			hitSoundRendering = !hitSoundRendering
 			playBeep(hitSoundRendering)
+		}
+		if isKeyPressed(0x28) {
+			arrowRendering = !arrowRendering
+			playBeep(arrowRendering)
 		}
 		if isKeyPressed(0x7B) {
 			bombTimerRendering = !bombTimerRendering
@@ -2406,12 +2481,18 @@ func main() {
 			if entity.Distance < 0.8 {
 				continue
 			}
+			if entity.Offscreen {
+				if arrowRendering {
+					drawOffscreenArrow(win.HDC(memhdc), cachedScreenWidth, cachedScreenHeight, entity.OffscreenPos.X, entity.OffscreenPos.Y, win.RGB(255, 80, 80))
+				}
+				continue
+			}
 			if skeletonRendering {
 				drawSkeleton(win.HDC(memhdc), skeletonColor, entity.Bones)
 			}
 			renderEntityInfo(win.HDC(memhdc), activeThemePen, greenThemePen, outlinePen, activeThemePen, armorPen, entity.Rect, entity.Health, entity.Armor, entity.Name, entity.HeadPos, entity.Distance)
 		}
-
+		
 		if hitmarkerRendering && time.Since(lastHitTime) < 300*time.Millisecond {
 			drawHitmarker(win.HDC(memhdc), hitmarkerPen, screenWidth, screenHeight)
 		}
