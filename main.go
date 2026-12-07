@@ -2637,6 +2637,11 @@ func printSpinnerLine(trBase, enBase string, step int, width int) {
 	fmt.Print("\r" + msg)
 }
 
+func toggleNewYearTheme() {
+	newYearTheme = !newYearTheme
+	saveConfig()
+}
+
 func clearSpinnerLine(width int) {
 	fmt.Print("\r" + strings.Repeat(" ", width) + "\r")
 }
