@@ -1992,8 +1992,6 @@ func drawFlashBar(hdc win.HDC, x, y, width int32, flashSec float32) {
 	}
 }
 
-drawNewYearSnow(hdc, screenW, screenH)
-
 func drawOffscreenArrow(hdc win.HDC, screenW, screenH, targetX, targetY float32, color win.COLORREF) {
 	cx := screenW * 0.5
 	cy := screenH * 0.5
@@ -2569,6 +2567,7 @@ func main() {
 		selectObject.Call(uintptr(memhdc), bgBrush)
 		selectObject.Call(uintptr(memhdc), font)
 		fillRectProc.Call(uintptr(memhdc), uintptr(unsafe.Pointer(&rectFull)), bgBrush)
+		drawNewYearSnow(win.HDC(memhdc), int32(screenWidth), int32(screenHeight))
 
 		activeThemePen := themePens[skeletonColorIndex]
 		skeletonColor = activeThemePen
