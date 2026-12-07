@@ -597,7 +597,7 @@ func resetToDefault(persist bool) {
 	hitSoundRendering = true
 	bombTimerRendering = true
 	spectatorListRendering = true
-	ArrowRendering= true
+	arrowRendering= true
 	antiOBS = true
 	skeletonColorIndex = 0
 	if len(themePens) > 0 {
