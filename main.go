@@ -693,6 +693,7 @@ func drawNewYearSnow(hdc win.HDC, screenW, screenH int32) {
 		}
 	}
 	brush, _, _ := createSolidBrush.Call(uintptr(win.RGB(245, 248, 255)))
+	fillRectProc := user32.NewProc("FillRect")
 	for i := range snowflakes {
 		snowflakes[i].y += snowflakes[i].speed
 		snowflakes[i].x += snowflakes[i].drift
@@ -711,7 +712,7 @@ func drawNewYearSnow(hdc win.HDC, screenW, screenH int32) {
 			Right:  int32(snowflakes[i].x) + snowflakes[i].size,
 			Bottom: int32(snowflakes[i].y) + snowflakes[i].size,
 		}
-		win.FillRect(hdc, &rect, win.HBRUSH(brush))
+		fillRectProc.Call(uintptr(hdc), uintptr(unsafe.Pointer(&rect)), brush)
 	}
 	deleteObject.Call(brush)
 }
