@@ -134,10 +134,21 @@ type Config struct {
 	AntiOBS             bool   `json:"antiOBS"`
 	SkeletonColorIndex  int    `json:"skeletonColorIndex"`
 	MenuLang            string `json:"menuLang"`
+	NewYearTheme        bool `json:"newYearTheme"`
+}
+
+type snowflake struct {
+	x     float32
+	y     float32
+	speed float32
+	drift float32
+	size  int32
 }
 
 var (
 	menuLang                   string = "tr"
+	newYearTheme               bool
+	snowflakes                 []snowflake
 	colorNamesTR               = []string{"MAVİ", "YEŞİL", "KIRMIZI", "SARI", "MOR", "TURKUAZ", "BEYAZ"}
 	colorNamesEN               = []string{"BLUE", "GREEN", "RED", "YELLOW", "PURPLE", "CYAN", "WHITE"}
 	cachedScreenWidth          float32
@@ -599,6 +610,7 @@ func resetToDefault(persist bool) {
 	spectatorListRendering = true
 	arrowRendering= true
 	antiOBS = true
+	newYearTheme = false
 	skeletonColorIndex = 0
 	if len(themePens) > 0 {
 		skeletonColor = themePens[0]
@@ -628,6 +640,80 @@ func getCurrentColorName() string {
 		return list[0]
 	}
 	return list[skeletonColorIndex]
+}
+
+func getMenuAccentColor() win.COLORREF {
+	if newYearTheme {
+		return win.RGB(225, 45, 55)
+	}
+	return win.RGB(0, 180, 255)
+}
+
+func getMenuBorderColor() win.COLORREF {
+	if newYearTheme {
+		return win.RGB(45, 195, 105)
+	}
+	return win.RGB(70, 75, 90)
+}
+
+func getMenuTitleText(isEN bool) string {
+	if newYearTheme {
+		if isEN {
+			return "MESNEVI EXTERNAL | 2027"
+		}
+		return "MESNEVI EXTERNAL | 2027 YILBASI"
+	}
+	return "MESNEVI EXTERNAL"
+}
+
+func getThemeLabel(isEN bool) string {
+	if newYearTheme {
+		if isEN {
+			return "2027 NY"
+		}
+		return "2027 YILBASI"
+	}
+	return "NORMAL"
+}
+
+func drawNewYearSnow(hdc win.HDC, screenW, screenH int32) {
+	if !newYearTheme || screenW <= 0 || screenH <= 0 {
+		return
+	}
+	if len(snowflakes) == 0 {
+		snowflakes = make([]snowflake, 28)
+		for i := range snowflakes {
+			snowflakes[i] = snowflake{
+				x:     float32((i * 73) % int(screenW)),
+				y:     float32((i * 59) % int(screenH)),
+				speed: float32(1.2 + float64(i%4)*0.45),
+				drift: float32(float64((i%5)-2) * 0.35),
+				size:  int32(2 + (i % 2)),
+			}
+		}
+	}
+	brush, _, _ := createSolidBrush.Call(uintptr(win.RGB(245, 248, 255)))
+	for i := range snowflakes {
+		snowflakes[i].y += snowflakes[i].speed
+		snowflakes[i].x += snowflakes[i].drift
+		if snowflakes[i].y > float32(screenH) {
+			snowflakes[i].y = -5
+			snowflakes[i].x = float32((i * 97 + int(snowflakes[i].y)) % int(screenW))
+		}
+		if snowflakes[i].x < 0 {
+			snowflakes[i].x = float32(screenW)
+		} else if snowflakes[i].x > float32(screenW) {
+			snowflakes[i].x = 0
+		}
+		rect := win.RECT{
+			Left:   int32(snowflakes[i].x),
+			Top:    int32(snowflakes[i].y),
+			Right:  int32(snowflakes[i].x) + snowflakes[i].size,
+			Bottom: int32(snowflakes[i].y) + snowflakes[i].size,
+		}
+		win.FillRect(hdc, &rect, win.HBRUSH(brush))
+	}
+	deleteObject.Call(brush)
 }
 
 func getStatusLabel(active bool) string {
@@ -1491,6 +1577,7 @@ func drawInGameMenu(hdc win.HDC) {
 
 			{"--- SYSTEM & CONTROLS ---", "", false, true, ""},
 			{"[HOME] Menu Language", "[ EN ]", true, false, "lang"},
+			{"[ENTER] Theme", getThemeLabel(isEN), newYearTheme, false, "theme"},
 			{"[PGDN] Anti-OBS", getStatusLabel(antiOBS), antiOBS, false, "toggle"},
 			{"[PGUP] Reset Default", "[ RESET ]", true, false, "reset"},
 			{"[F11] Save Config", "[ SAVE ]", true, false, "save"},
@@ -1518,6 +1605,7 @@ func drawInGameMenu(hdc win.HDC) {
 
 			{"--- SİSTEM & KONTROL ---", "", false, true, ""},
 			{"[HOME] Menü Dili", "[ TR ]", true, false, "lang"},
+			{"[ENTER] Tema", getThemeLabel(isEN), newYearTheme, false, "theme"},
 			{"[PGDN] Anti-OBS", getStatusLabel(antiOBS), antiOBS, false, "toggle"},
 			{"[PGUP] Varsayılana Dön", "[ SIFIRLA ]", true, false, "reset"},
 			{"[F11] Config Kaydet", "[ KAYDET ]", true, false, "save"},
