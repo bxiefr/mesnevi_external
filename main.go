@@ -2228,6 +2228,10 @@ func listenHotkeys() {
 			distanceRendering = !distanceRendering
 			playBeep(distanceRendering)
 		}
+		if isKeyPressed(0x0D) {
+			toggleNewYearTheme()
+			playBeep(newYearTheme)
+		}
 		if isKeyPressed(0x77) {
 			skeletonColorIndex = (skeletonColorIndex + 1) % len(themePens)
 			skeletonColor = themePens[skeletonColorIndex]
