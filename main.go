@@ -1486,6 +1486,7 @@ func drawInGameMenu(hdc win.HDC) {
 			{"[END] Hit Sound", getStatusLabel(hitSoundRendering), hitSoundRendering, false, "toggle"},
 			{"[F12] Bomb Timer", getStatusLabel(bombTimerRendering), bombTimerRendering, false, "toggle"},
 			{"[CTRL + P] Spectator List", getStatusLabel(spectatorListRendering), spectatorListRendering, false, "toggle"},
+			{"[DOWN] Offscreen Arrow", getStatusLabel(arrowRendering), arrowRendering, false, "toggle"},
 			{"[F8] ESP Theme Color", "[" + currentColor + "]", true, false, "color"},
 
 			{"--- SYSTEM & CONTROLS ---", "", false, true, ""},
@@ -1512,6 +1513,7 @@ func drawInGameMenu(hdc win.HDC) {
 			{"[END] Hit Sound", getStatusLabel(hitSoundRendering), hitSoundRendering, false, "toggle"},
 			{"[F12] Bomb Timer", getStatusLabel(bombTimerRendering), bombTimerRendering, false, "toggle"},
 			{"[CTRL + P] İzleyici Listesi", getStatusLabel(spectatorListRendering), spectatorListRendering, false, "toggle"},
+			{"[DOWN] Ekran Dışı Ok", getStatusLabel(arrowRendering), arrowRendering, false, "toggle"},
 			{"[F8] ESP Tema Rengi", "[" + currentColor + "]", true, false, "color"},
 
 			{"--- SİSTEM & KONTROL ---", "", false, true, ""},
