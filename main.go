@@ -1992,6 +1992,8 @@ func drawFlashBar(hdc win.HDC, x, y, width int32, flashSec float32) {
 	}
 }
 
+drawNewYearSnow(hdc, screenW, screenH)
+
 func drawOffscreenArrow(hdc win.HDC, screenW, screenH, targetX, targetY float32, color win.COLORREF) {
 	cx := screenW * 0.5
 	cy := screenH * 0.5
