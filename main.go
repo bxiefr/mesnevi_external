@@ -1626,7 +1626,19 @@ func drawInGameMenu(hdc win.HDC) {
 	menuRight := int32(380)
 	menuBottom := getMenuHeight(len(items), headerCount)
 
-	menuBrush, _, _ := createSolidBrush.Call(uintptr(0x0b0d12))
+	menuBgColor := uintptr(0x0b0d12)
+	headerBgColor := uintptr(0x16120f)
+	sepColor := uintptr(win.RGB(40, 48, 64))
+	subAccentColor := uintptr(win.RGB(0, 200, 255))
+
+	if newYearTheme {
+		menuBgColor = uintptr(win.RGB(14, 22, 18))
+		headerBgColor = uintptr(win.RGB(38, 16, 20))
+		sepColor = uintptr(win.RGB(65, 175, 105))
+		subAccentColor = uintptr(win.RGB(255, 75, 85))
+	}
+
+	menuBrush, _, _ := createSolidBrush.Call(menuBgColor)
 	nullPen, _, _ := createPen.Call(win.PS_NULL, 0, 0)
 
 	oldBrush, _, _ := selectObject.Call(uintptr(hdc), menuBrush)
@@ -1642,12 +1654,12 @@ func drawInGameMenu(hdc win.HDC) {
 	headerHeight := int32(38)
 	headerBottom := menuTop + headerHeight
 
-	headerBrush, _, _ := createSolidBrush.Call(uintptr(0x16120f))
+	headerBrush, _, _ := createSolidBrush.Call(headerBgColor)
 	headerRect := win.RECT{Left: menuLeft + 1, Top: menuTop + 1, Right: menuRight - 1, Bottom: headerBottom}
 	fillRectProc.Call(uintptr(hdc), uintptr(unsafe.Pointer(&headerRect)), headerBrush)
 	deleteObject.Call(headerBrush)
 
-	sepPen, _, _ := createPen.Call(win.PS_SOLID, 1, uintptr(win.RGB(40, 48, 64)))
+	sepPen, _, _ := createPen.Call(win.PS_SOLID, 1, sepColor)
 	if sepPen != 0 {
 		prevPen, _, _ := selectObject.Call(uintptr(hdc), sepPen)
 		win.MoveToEx(hdc, int(menuLeft+1), int(headerBottom), nil)
@@ -1678,8 +1690,11 @@ func drawInGameMenu(hdc win.HDC) {
 	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(245, 248, 255)))
 	drawUTF16Text(hdc, titleX, titleY, brandMain)
 
-	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(0, 200, 255)))
+	setTextColor.Call(uintptr(hdc), subAccentColor)
 	brandSub := "_EXTERNAL"
+	if newYearTheme {
+		brandSub = "_EXTERNAL '27"
+	}
 	subX := titleX + textSize.cx
 	drawUTF16Text(hdc, subX, titleY, brandSub)
 
@@ -1692,7 +1707,7 @@ func drawInGameMenu(hdc win.HDC) {
 	drawUTF16Text(hdc, menuRight-12, menuTop+13, verText)
 	setTextAlign.Call(uintptr(hdc), 0)
 
-    startY := headerBottom + 7
+	startY := headerBottom + 7
 	headerX := menuLeft + 15
 	labelX := menuLeft + 25
 	statusX := menuLeft + 230
@@ -1701,7 +1716,11 @@ func drawInGameMenu(hdc win.HDC) {
 
 	for _, item := range items {
 		if item.isHeader {
-			setTextColor.Call(uintptr(hdc), uintptr(win.RGB(140, 150, 170)))
+			headerColor := uintptr(win.RGB(140, 150, 170))
+			if newYearTheme {
+				headerColor = uintptr(win.RGB(115, 215, 145))
+			}
+			setTextColor.Call(uintptr(hdc), headerColor)
 			drawUTF16Text(hdc, headerX, startY, item.label)
 			startY += 22
 			continue
@@ -1735,6 +1754,12 @@ func drawInGameMenu(hdc win.HDC) {
 		switch item.tag {
 		case "save", "lang":
 			setTextColor.Call(uintptr(hdc), uintptr(win.RGB(0, 200, 255)))
+		case "theme":
+			if newYearTheme {
+				setTextColor.Call(uintptr(hdc), uintptr(win.RGB(255, 210, 75)))
+			} else {
+				setTextColor.Call(uintptr(hdc), uintptr(win.RGB(150, 160, 180)))
+			}
 		case "reset":
 			setTextColor.Call(uintptr(hdc), uintptr(win.RGB(255, 190, 0)))
 		case "panic":
@@ -1762,7 +1787,7 @@ func drawInGameMenu(hdc win.HDC) {
 
 		startY += 23
 	}
-	
+
 	setTextColor.Call(uintptr(hdc), uintptr(win.RGB(110, 120, 140)))
 	footer := "[INSERT] Menuyu Gizle / Goster"
 	if isEN {
