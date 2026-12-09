@@ -1,2234 +1,1691 @@
 <!DOCTYPE html>
-<html lang="tr" data-theme="dusk">
+<html lang="tr" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MESNEVI External | CS2 Memory &amp; Visualization Engine</title>
-<meta name="description" content="mesnevi_external: Go ile geliştirilmiş ultra hafif Win32 GDI arayüzü. Dinamik offset senkronizasyonu ile güncel sürümleri incele ve indir.">
-<meta name="robots" content="index, follow">
-<meta name="author" content="bxiefr">
-<link rel="canonical" href="https://bxiefr.github.io/mesnevi_external/">
-<link rel="alternate" hreflang="tr" href="https://bxiefr.github.io/mesnevi_external/">
-<link rel="alternate" hreflang="en" href="https://bxiefr.github.io/mesnevi_external/?lang=en">
-<link rel="alternate" hreflang="x-default" href="https://bxiefr.github.io/mesnevi_external/">
-<meta name="theme-color" content="#1a0b2e">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="MESNEVI External">
-<meta property="og:title" content="mesnevi_external">
-<meta property="og:description" content="Go ile geliştirilmiş ultra hafif Win32 GDI arayüzü. Dinamik offset senkronizasyonu ile güncel sürümleri incele ve indir.">
-<meta property="og:locale" content="tr_TR">
-<meta property="og:locale:alternate" content="en_US">
-<meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="mesnevi_external">
-<meta name="twitter:description" content="Go ile geliştirilmiş ultra hafif Win32 GDI arayüzü. Dinamik offset senkronizasyonu ile güncel sürümleri incele ve indir.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fbbf24'/%3E%3Cstop offset='1' stop-color='%23f43f5e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='32' y='44' font-family='Arial' font-size='36' font-weight='700' text-anchor='middle' fill='white'%3EM%3C/text%3E%3C/svg%3E">
+<title>mesnevi_external | CS2 External Overlay</title>
+<meta name="description" content="mesnevi_external: Go 1.27.4 ile geliştirilmiş, Counter-Strike 2 odaklı external overlay projesi. Güncel offset takibi, açık kaynak, hafif mimari.">
+<meta name="theme-color" content="#060914">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235eead4'/%3E%3Cstop offset='1' stop-color='%23a78bfa'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='url(%23g)'/%3E%3Cpath d='M17 46V19l15 17 15-17v27' fill='none' stroke='%2306101f' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;600;700&display=swap" rel="stylesheet">
+<!-- Not: Google Fonts'taki gerçek aile adı "Comfortaa"dır. 'Comforta' yedek olarak yazıldı. -->
+<link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script>
+/* Tema titremesini önlemek için erken uygula */
+(function () {
+    try {
+        var saved = localStorage.getItem("mx_theme");
+        var theme = saved || (window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        document.documentElement.setAttribute("data-theme", theme);
+    } catch (e) {}
+})();
+</script>
 <style>
-@font-face {
-    font-family: 'JetBrains Mono';
-    src: url('fonts/jetbrains-mono-400.woff') format('woff');
-    font-weight: 400 500;
-    font-style: normal;
-    font-display: swap;
-}
-
-@font-face {
-    font-family: 'JetBrains Mono';
-    src: url('fonts/jetbrains-mono-700.woff') format('woff');
-    font-weight: 600 700;
-    font-style: normal;
-    font-display: swap;
-}
-
-:root[data-theme="dusk"] {
-    --sky-top: #1a0b2e;
-    --sky-mid: #4a1942;
-    --sky-low: #c2410c;
-    --sky-bottom: #f59e0b;
-    --sun-core: #fde68a;
-    --sun-edge: #fb923c;
-    --mountain-back: #2b1245;
-    --mountain-front: #12061f;
-    --card: rgba(30, 12, 45, 0.62);
-    --card-soft: rgba(255, 200, 150, 0.05);
-    --border: rgba(255, 190, 140, 0.16);
-    --border-strong: rgba(251, 146, 60, 0.55);
-    --text: #fff1e6;
-    --text-muted: #d9b8a6;
-    --accent: #fb923c;
-    --accent-2: #f43f5e;
-    --accent-3: #fbbf24;
+:root {
+    --bg: #060914;
+    --bg2: #0b1226;
+    --aur1: rgba(94, 234, 212, 0.14);
+    --aur2: rgba(167, 139, 250, 0.18);
+    --aur3: rgba(240, 171, 252, 0.12);
+    --surface: rgba(18, 26, 52, 0.55);
+    --surface-strong: rgba(22, 32, 64, 0.8);
+    --soft: rgba(160, 190, 255, 0.06);
+    --border: rgba(160, 190, 255, 0.16);
+    --border-strong: rgba(120, 230, 255, 0.45);
+    --text: #eaf1ff;
+    --muted: #9fb0d4;
+    --accent: #5eead4;
+    --accent2: #a78bfa;
+    --accent3: #f0abfc;
+    --on-accent: #06101f;
     --danger: #fb7185;
-    --glow: rgba(251, 146, 60, 0.35);
-    --shadow: 0 24px 48px -18px rgba(10, 2, 20, 0.7);
-    --footer: rgba(18, 6, 31, 0.85);
-    --bar: rgba(26, 11, 46, 0.72);
+    --ok: #4ade80;
+    --glow: rgba(94, 234, 212, 0.28);
+    --shadow: 0 30px 60px -28px rgba(0, 0, 0, 0.75);
+    --nav: rgba(8, 12, 28, 0.3);
+    --nav-scrolled: rgba(8, 12, 28, 0.72);
+    --grad: linear-gradient(120deg, var(--accent), var(--accent2) 62%, var(--accent3));
 }
 
-:root[data-theme="golden"] {
-    --sky-top: #fda4af;
-    --sky-mid: #fdba74;
-    --sky-low: #fde68a;
-    --sky-bottom: #fff7ed;
-    --sun-core: #fffbeb;
-    --sun-edge: #fb923c;
-    --mountain-back: #c2410c;
-    --mountain-front: #7c2d12;
-    --card: rgba(255, 247, 237, 0.72);
-    --card-soft: rgba(124, 45, 18, 0.05);
-    --border: rgba(124, 45, 18, 0.16);
-    --border-strong: rgba(194, 65, 12, 0.55);
-    --text: #431407;
-    --text-muted: #7c2d12;
-    --accent: #c2410c;
-    --accent-2: #be123c;
-    --accent-3: #d97706;
+:root[data-theme="light"] {
+    --bg: #eaf1fc;
+    --bg2: #dce8f8;
+    --aur1: rgba(37, 99, 235, 0.14);
+    --aur2: rgba(124, 58, 237, 0.13);
+    --aur3: rgba(219, 39, 119, 0.1);
+    --surface: rgba(255, 255, 255, 0.6);
+    --surface-strong: rgba(255, 255, 255, 0.86);
+    --soft: rgba(30, 64, 140, 0.05);
+    --border: rgba(30, 64, 140, 0.14);
+    --border-strong: rgba(37, 99, 235, 0.5);
+    --text: #0c1a33;
+    --muted: #4b5f82;
+    --accent: #2563eb;
+    --accent2: #7c3aed;
+    --accent3: #db2777;
+    --on-accent: #ffffff;
     --danger: #be123c;
-    --glow: rgba(194, 65, 12, 0.28);
-    --shadow: 0 24px 48px -18px rgba(124, 45, 18, 0.35);
-    --footer: rgba(255, 237, 213, 0.9);
-    --bar: rgba(255, 237, 213, 0.72);
+    --ok: #15803d;
+    --glow: rgba(37, 99, 235, 0.25);
+    --shadow: 0 30px 60px -30px rgba(30, 64, 140, 0.35);
+    --nav: rgba(255, 255, 255, 0.35);
+    --nav-scrolled: rgba(255, 255, 255, 0.82);
 }
 
 * {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
-    font-family: 'Comfortaa', sans-serif;
+    font-family: 'Comfortaa', 'Comforta', sans-serif;
 }
 
-html {
-    scroll-behavior: smooth;
-}
+html { scroll-behavior: smooth; }
 
 body {
     min-height: 100vh;
     color: var(--text);
-    background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 38%, var(--sky-low) 72%, var(--sky-bottom) 100%) fixed;
+    background: var(--bg);
     overflow-x: hidden;
-    transition: color 0.4s;
+    line-height: 1.6;
+    transition: background 0.4s, color 0.4s;
 }
 
-.scenery {
+body.locked { overflow: hidden; }
+
+body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    background:
+        radial-gradient(60vw 50vh at 12% 8%, var(--aur1), transparent 60%),
+        radial-gradient(55vw 55vh at 92% 18%, var(--aur2), transparent 60%),
+        radial-gradient(70vw 60vh at 50% 112%, var(--aur3), transparent 60%),
+        linear-gradient(180deg, var(--bg), var(--bg2));
+}
+
+#fx {
     position: fixed;
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    overflow: hidden;
 }
 
-.sun {
-    position: absolute;
-    left: 50%;
-    bottom: 12%;
-    width: min(46vw, 420px);
-    aspect-ratio: 1;
-    transform: translateX(-50%);
-    border-radius: 50%;
-    background: radial-gradient(circle, var(--sun-core) 0%, var(--sun-edge) 62%, transparent 72%);
-    box-shadow: 0 0 120px 40px var(--glow);
-    animation: sunrise 14s ease-in-out infinite alternate;
+a { color: inherit; }
+button { color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+
+/* ---------- Preloader ---------- */
+#preloader {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    place-items: center;
+    background: var(--bg);
+    transition: opacity 0.7s ease, visibility 0.7s ease, transform 0.7s ease;
 }
 
-.sun-haze {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 55%;
-    background: radial-gradient(ellipse at 50% 100%, var(--glow), transparent 65%);
-}
-
-.stars {
-    position: absolute;
-    inset: 0 0 45% 0;
-    background-image:
-        radial-gradient(1.5px 1.5px at 12% 18%, #fff, transparent),
-        radial-gradient(1px 1px at 28% 8%, #fff, transparent),
-        radial-gradient(1.5px 1.5px at 44% 22%, #fff, transparent),
-        radial-gradient(1px 1px at 61% 12%, #fff, transparent),
-        radial-gradient(1.5px 1.5px at 76% 26%, #fff, transparent),
-        radial-gradient(1px 1px at 90% 10%, #fff, transparent),
-        radial-gradient(1px 1px at 8% 34%, #fff, transparent),
-        radial-gradient(1.5px 1.5px at 53% 4%, #fff, transparent);
-    opacity: 0.75;
-    animation: twinkle 5s ease-in-out infinite alternate;
-    transition: opacity 0.6s;
-}
-
-:root[data-theme="golden"] .stars {
+#preloader.done {
     opacity: 0;
+    visibility: hidden;
+    transform: scale(1.04);
 }
 
-.mountains {
-    position: absolute;
-    left: 0;
-    bottom: 0;
-    width: 100%;
-    height: 30vh;
-    min-height: 180px;
+.pl-wrap { display: grid; justify-items: center; gap: 18px; }
+
+.pl-wrap svg { width: 140px; height: 140px; overflow: visible; }
+
+.pl-ring {
+    fill: none;
+    stroke: url(#plGrad);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-dasharray: 30 70;
+    transform-origin: 60px 60px;
+    animation: spin 1.6s linear infinite;
 }
 
-.mountains .back {
-    fill: var(--mountain-back);
+.pl-ring2 {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 1.5;
+    stroke-dasharray: 2 6;
+    transform-origin: 60px 60px;
+    animation: spin 6s linear infinite reverse;
 }
 
-.mountains .front {
-    fill: var(--mountain-front);
+.pl-m {
+    fill: none;
+    stroke: url(#plGrad);
+    stroke-width: 7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    animation: draw 1.3s 0.15s cubic-bezier(.6, .1, .2, 1) forwards, glow 1.8s 1.4s ease-in-out infinite alternate;
+    filter: drop-shadow(0 0 6px var(--glow));
 }
 
-@keyframes sunrise {
-    from { transform: translateX(-50%) translateY(26px) scale(0.97); }
-    to { transform: translateX(-50%) translateY(-10px) scale(1.03); }
+.pl-text {
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: 3px;
+    color: var(--muted);
+    animation: fadeUp 0.8s 0.5s both;
 }
 
-@keyframes twinkle {
-    from { opacity: 0.4; }
-    to { opacity: 0.9; }
-}
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes glow { from { filter: drop-shadow(0 0 3px var(--glow)); } to { filter: drop-shadow(0 0 14px var(--accent)); } }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
-.topbar {
+/* ---------- Navbar ---------- */
+.nav {
     position: sticky;
     top: 0;
-    z-index: 20;
-    background: var(--bar);
-    border-bottom: 1px solid var(--border);
-    backdrop-filter: blur(16px);
+    z-index: 50;
+    background: var(--nav);
+    border-bottom: 1px solid transparent;
+    backdrop-filter: blur(8px) saturate(120%);
+    -webkit-backdrop-filter: blur(8px) saturate(120%);
+    transition: background 0.35s, border-color 0.35s, backdrop-filter 0.35s, box-shadow 0.35s;
 }
 
-.topbar-inner {
-    max-width: 1200px;
+.nav.scrolled {
+    background: var(--nav-scrolled);
+    border-bottom-color: var(--border);
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    box-shadow: 0 10px 30px -18px rgba(0, 0, 0, 0.5);
+}
+
+.nav-in {
+    max-width: 1240px;
     margin: 0 auto;
-    padding: 14px 24px;
+    padding: 12px 24px;
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
     flex-wrap: wrap;
-    gap: 12px 16px;
-}
-
-.menu {
-    display: flex;
-    gap: 6px;
-}
-
-.menu a {
-    color: var(--text-muted);
-    text-decoration: none;
-    font-size: 0.88rem;
-    font-weight: 600;
-    padding: 8px 16px;
-    border-radius: 999px;
-    transition: color 0.2s, background 0.2s;
-}
-
-.menu a:hover {
-    color: var(--text);
-    background: var(--card-soft);
-}
-
-.menu a.active {
-    color: var(--text);
-    background: var(--glow);
 }
 
 .brand {
     display: flex;
     align-items: center;
-    gap: 14px;
-    color: inherit;
+    gap: 12px;
     text-decoration: none;
+    font-weight: 700;
+    font-size: 1.1rem;
+    letter-spacing: -0.3px;
 }
 
-.brand-logo {
-    width: 46px;
-    height: 46px;
-    border-radius: 15px;
+.logo {
+    width: 40px;
+    height: 40px;
+    border-radius: 13px;
     display: grid;
     place-items: center;
     font-weight: 700;
-    font-size: 1.35rem;
-    color: #fff;
-    background: linear-gradient(135deg, var(--accent-3), var(--accent-2));
-    box-shadow: 0 0 24px var(--glow);
+    font-size: 1.15rem;
+    color: var(--on-accent);
+    background: var(--grad);
+    box-shadow: 0 0 22px var(--glow);
 }
 
-.brand-name {
-    font-size: 1.25rem;
-    font-weight: 700;
-    letter-spacing: -0.5px;
-}
-
-.header-nav {
+.links {
     display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
+    gap: 4px;
+    padding: 5px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--soft);
 }
 
-.pill {
-    background: var(--card);
-    border: 1px solid var(--border);
-    color: var(--text);
-    padding: 10px 18px;
-    border-radius: 999px;
+.links a {
     text-decoration: none;
-    font-size: 0.88rem;
+    font-size: 0.85rem;
     font-weight: 600;
+    color: var(--muted);
+    padding: 8px 16px;
+    border-radius: 999px;
+    transition: color 0.2s, background 0.2s;
+    white-space: nowrap;
+}
+
+.links a:hover { color: var(--text); }
+
+.links a.active {
+    color: var(--on-accent);
+    background: var(--grad);
+}
+
+.actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+.chip {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 9px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    text-decoration: none;
     backdrop-filter: blur(12px);
     transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
 }
 
-.pill:hover {
-    border-color: var(--border-strong);
+.chip:hover {
     transform: translateY(-2px);
-    box-shadow: 0 10px 22px -8px var(--glow);
+    border-color: var(--border-strong);
+    box-shadow: 0 10px 22px -10px var(--glow);
 }
 
+.chip .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: background 0.3s, box-shadow 0.3s;
+}
+
+.chip[aria-pressed="true"] .dot {
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+}
+
+/* ---------- Layout helpers ---------- */
+.view { display: none; }
+.view.active { display: block; animation: viewIn 0.55s ease both; }
+
+@keyframes viewIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 24px; }
+
+.section { padding: 56px 0 24px; scroll-margin-top: 80px; }
+
+.section-head { max-width: 680px; margin-bottom: 32px; }
+
+.kicker {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 10px;
+}
+
+.section-head h2 {
+    font-size: clamp(1.7rem, 3.4vw, 2.4rem);
+    line-height: 1.2;
+    letter-spacing: -0.8px;
+    margin-bottom: 12px;
+}
+
+.section-head p { color: var(--muted); font-size: 0.98rem; }
+
+.glass {
+    position: relative;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+}
+
+.spot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(320px circle at var(--mx, 50%) var(--my, 50%), var(--glow), transparent 60%);
+    transition: opacity 0.3s;
+}
+
+.spot:hover::after { opacity: 0.55; }
+.spot:hover { border-color: var(--border-strong); }
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 26px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    font-size: 0.92rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+}
+
+.btn:hover { transform: translateY(-3px); }
+
+.btn.primary {
+    color: var(--on-accent);
+    background: var(--grad);
+    box-shadow: 0 12px 32px -10px var(--glow);
+}
+
+.btn.primary:hover { box-shadow: 0 18px 40px -10px var(--glow); }
+
+.btn.ghost {
+    background: var(--surface);
+    border-color: var(--border);
+    backdrop-filter: blur(12px);
+}
+
+.btn.ghost:hover { border-color: var(--border-strong); }
+
+/* ---------- Hero ---------- */
 .hero {
-    max-width: 900px;
-    margin: 48px auto 36px;
-    padding: 0 24px;
-    text-align: center;
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 40px;
+    align-items: center;
+    padding: 64px 0 24px;
+}
+
+.eyebrow {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    backdrop-filter: blur(12px);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 22px;
+}
+
+.eyebrow b { color: var(--accent); }
+
+.pulse {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--ok);
+    box-shadow: 0 0 0 0 var(--ok);
+    animation: ping 2s infinite;
+}
+
+@keyframes ping {
+    0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.6); }
+    80%, 100% { box-shadow: 0 0 0 12px rgba(74, 222, 128, 0); }
 }
 
 .hero h1 {
-    font-size: clamp(2.2rem, 5.2vw, 3.9rem);
-    font-weight: 700;
-    line-height: 1.15;
-    letter-spacing: -1.5px;
-    margin-bottom: 20px;
-    background: linear-gradient(90deg, var(--accent-3), var(--accent), var(--accent-2));
+    font-size: clamp(2.5rem, 6.4vw, 4.8rem);
+    line-height: 1.05;
+    letter-spacing: -2.5px;
+    margin-bottom: 22px;
+}
+
+.grad-text {
+    background: var(--grad);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
 }
 
-.hero p {
-    font-size: clamp(1rem, 2vw, 1.15rem);
-    color: var(--text-muted);
-    line-height: 1.75;
+.hero p.lead {
+    font-size: clamp(1rem, 1.7vw, 1.14rem);
+    color: var(--muted);
+    max-width: 580px;
     margin-bottom: 32px;
 }
 
-.hero-actions {
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
-    gap: 24px 20px;
-    flex-wrap: wrap;
-}
+.hero-actions { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 36px; }
 
-.dl-col {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
-    width: min(100%, 400px);
-}
+.mini-stats { display: flex; flex-wrap: wrap; gap: 28px; }
 
-.btn-lg {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    padding: 16px 32px;
-    border-radius: 999px;
-    text-decoration: none;
-    font-weight: 700;
-    font-size: 1rem;
-    transition: transform 0.2s, box-shadow 0.2s;
-}
+.mini-stats div { display: grid; gap: 2px; }
+.mini-stats strong { font-size: 1.5rem; letter-spacing: -0.5px; }
+.mini-stats span { font-size: 0.78rem; color: var(--muted); }
 
-.btn-lg.primary {
-    color: #fff;
-    background: linear-gradient(135deg, var(--accent-3), var(--accent-2));
-    box-shadow: 0 10px 30px var(--glow);
-}
-
-.btn-lg.secondary {
-    color: var(--text);
-    background: var(--card);
-    border: 1px solid var(--border-strong);
-    backdrop-filter: blur(12px);
-}
-
-.btn-lg:hover {
-    transform: translateY(-3px);
-}
-
-.btn-lg.primary:hover {
-    box-shadow: 0 16px 40px var(--glow);
-}
-
-.btn-lg small {
-    font-weight: 600;
-    font-size: 0.75rem;
-    opacity: 0.85;
-}
-
-/* ---- Release bilgi kutusu (butonun altı) ---- */
-.dl-info {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 12px 14px;
-    font-size: 0.78rem;
-    color: var(--text-muted);
-    text-align: left;
-    backdrop-filter: blur(12px);
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.dl-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 6px 10px;
-    flex-wrap: wrap;
-    line-height: 1.5;
-}
-
-.dl-file {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.74rem;
-    color: var(--text);
-    word-break: break-all;
-}
-
-.hash-label {
-    font-weight: 700;
-    color: var(--text);
-}
-
-.hash {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.68rem;
-    color: var(--text);
-    word-break: break-all;
-    line-height: 1.5;
-    background: var(--card-soft);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 6px 8px;
-}
-
-.copy-btn {
-    cursor: pointer;
-    color: var(--text);
-    background: var(--card-soft);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    padding: 3px 12px;
-    font-size: 0.72rem;
-    font-weight: 700;
-    transition: border-color 0.2s;
-}
-
-.copy-btn:hover {
-    border-color: var(--border-strong);
-}
-
-.changelog summary {
-    cursor: pointer;
-    font-weight: 700;
-    color: var(--text);
-}
-
-.changelog ul {
-    margin: 6px 0 0 18px;
-    line-height: 1.6;
-}
-
-.stale-note {
-    color: var(--danger);
-    font-size: 0.72rem;
-}
-
-.stats-grid {
+.hero-visual {
+    position: relative;
+    min-height: 420px;
     display: grid;
-    grid-template-columns: 2fr 1fr;
-    gap: 16px;
-    max-width: 1000px;
-    margin: 0 auto 44px;
-    padding: 0 24px;
+    place-items: center;
 }
+
+.orbit {
+    position: absolute;
+    width: min(100%, 400px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 1px dashed var(--border);
+    animation: spin 40s linear infinite;
+}
+
+.orbit::before {
+    content: "";
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 18px var(--accent);
+}
+
+.orbit.o2 {
+    width: min(78%, 310px);
+    animation-duration: 28s;
+    animation-direction: reverse;
+}
+
+.orbit.o2::before { background: var(--accent2); box-shadow: 0 0 18px var(--accent2); }
+
+.core {
+    position: relative;
+    width: 150px;
+    height: 150px;
+    border-radius: 42px;
+    display: grid;
+    place-items: center;
+    font-size: 4.2rem;
+    font-weight: 700;
+    color: var(--on-accent);
+    background: var(--grad);
+    box-shadow: 0 0 80px var(--glow), inset 0 0 30px rgba(255, 255, 255, 0.25);
+    animation: float 6s ease-in-out infinite;
+}
+
+@keyframes float { 50% { transform: translateY(-14px) rotate(2deg); } }
 
 .stat-card {
-    background: var(--card);
-    border: 1px solid var(--border);
+    position: absolute;
+    padding: 14px 18px;
+    border-radius: 18px;
+    display: grid;
+    gap: 2px;
+    min-width: 170px;
+    animation: float 7s ease-in-out infinite;
+}
+
+.stat-card small { font-size: 0.7rem; color: var(--muted); font-weight: 600; letter-spacing: 0.5px; }
+.stat-card strong { font-size: 0.95rem; }
+.stat-card.s1 { top: 4%; left: -2%; animation-delay: -1s; }
+.stat-card.s2 { top: 22%; right: -4%; animation-delay: -3s; }
+.stat-card.s3 { bottom: 6%; left: 2%; animation-delay: -5s; }
+.stat-card.s4 { bottom: 14%; right: 0; animation-delay: -2s; }
+
+/* ---------- Features ---------- */
+.feature-grid {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 18px;
+}
+
+.feature { grid-column: span 4; padding: 26px; display: grid; gap: 12px; align-content: start; }
+.feature.wide { grid-column: span 8; }
+
+.f-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+.f-icon {
+    width: 50px;
+    height: 50px;
     border-radius: 16px;
-    padding: 22px 20px;
-    text-align: center;
-    backdrop-filter: blur(14px);
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 6px;
+    display: grid;
+    place-items: center;
+    color: var(--on-accent);
+    background: var(--grad);
+    box-shadow: 0 10px 24px -10px var(--glow);
 }
 
-.stat-value {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 1.15rem;
-    font-weight: 700;
-    color: var(--accent-3);
-    line-height: 1.4;
-}
+.f-icon svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-:root[data-theme="golden"] .stat-value {
-    color: var(--accent);
-}
+.feature h3 { font-size: 1.12rem; letter-spacing: -0.3px; }
+.feature p { color: var(--muted); font-size: 0.9rem; }
 
-.stat-value small {
-    display: block;
-    font-size: 0.82rem;
-    font-weight: 500;
-    color: var(--text-muted);
-}
-
-.stat-label {
-    font-size: 0.8rem;
-    color: var(--text-muted);
-}
-
-.section {
-    scroll-margin-top: 90px;
-    max-width: 1100px;
-    margin: 0 auto 50px;
-    padding: 0 24px;
-}
-
-.panel {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 22px;
-    padding: 36px;
-    backdrop-filter: blur(18px);
-    box-shadow: var(--shadow);
-}
-
-.panel-head {
-    text-align: center;
-    margin-bottom: 28px;
-}
-
-.panel-head h2 {
-    font-size: 1.8rem;
-    margin-bottom: 8px;
-}
-
-.panel-head p {
-    color: var(--text-muted);
-    font-size: 0.9rem;
-}
-
-.branches {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-}
-
-.branch {
-    background: var(--card-soft);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 18px 24px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap;
-    transition: border-color 0.2s, transform 0.2s;
-}
-
-.branch:hover {
-    border-color: var(--border-strong);
-    transform: translateX(4px);
-}
-
-.branch-meta {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.branch-title {
-    font-family: 'JetBrains Mono', monospace;
-    font-weight: 700;
-    font-size: 1.05rem;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-}
+.tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 
 .tag {
     font-size: 0.7rem;
-    padding: 3px 10px;
-    color: var(--accent-3);
-    border: 1px solid var(--accent-3);
-    border-radius: 999px;
-    background: var(--glow);
-}
-
-:root[data-theme="golden"] .tag {
-    color: var(--accent);
-    border-color: var(--accent);
-}
-
-.tag.pre {
-    color: var(--accent-2);
-    border-color: var(--accent-2);
-}
-
-:root[data-theme="golden"] .tag.pre {
-    color: var(--accent-2);
-    border-color: var(--accent-2);
-}
-
-.branch-time {
-    font-size: 0.8rem;
-    color: var(--text-muted);
-    line-height: 1.5;
-}
-
-.btn {
-    background: linear-gradient(135deg, var(--accent-3), var(--accent-2));
-    color: #fff;
-    padding: 11px 24px;
-    border-radius: 999px;
-    text-decoration: none;
     font-weight: 700;
-    font-size: 0.85rem;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    box-shadow: 0 6px 18px var(--glow);
-    transition: transform 0.2s, box-shadow 0.2s;
+    padding: 4px 11px;
+    border-radius: 999px;
+    color: var(--accent);
+    border: 1px solid var(--border-strong);
+    background: var(--soft);
 }
 
-.btn:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 10px 26px var(--glow);
-}
+.tag.new { color: var(--accent3); border-color: var(--accent3); }
 
-.notice {
+/* ---------- GitHub ---------- */
+.gh-grid { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 18px; }
+
+.gh-main { padding: 30px; display: grid; gap: 22px; align-content: start; }
+
+.gh-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+
+.gh-head svg { width: 44px; height: 44px; fill: currentColor; }
+.gh-head h3 { font-size: 1.25rem; letter-spacing: -0.4px; }
+.gh-head p { font-size: 0.82rem; color: var(--muted); }
+
+.counters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+
+.counter {
+    padding: 16px;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background: var(--soft);
     text-align: center;
-    padding: 20px;
-    color: var(--text-muted);
 }
 
-.notice.error {
-    color: var(--danger);
-}
+.counter strong { display: block; font-size: 1.6rem; letter-spacing: -0.5px; }
+.counter span { font-size: 0.75rem; color: var(--muted); }
 
-.faq-list {
+.timeline { display: grid; gap: 12px; }
+
+.tl-item {
     display: flex;
-    flex-direction: column;
-    gap: 12px;
-    max-width: 760px;
-    margin: 0 auto;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 18px;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background: var(--soft);
 }
+
+.tl-ico {
+    width: 42px;
+    height: 42px;
+    flex: none;
+    border-radius: 13px;
+    display: grid;
+    place-items: center;
+    background: var(--surface-strong);
+    border: 1px solid var(--border);
+    color: var(--accent);
+}
+
+.tl-ico svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.tl-body { min-width: 0; display: grid; gap: 1px; }
+.tl-body small { font-size: 0.72rem; color: var(--muted); font-weight: 600; }
+.tl-body strong { font-size: 0.98rem; }
+.tl-body span.msg { font-size: 0.8rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.gh-side { padding: 30px; display: grid; gap: 18px; align-content: start; }
+.gh-side h3 { font-size: 1.05rem; }
+
+.badges { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.badge {
+    display: inline-flex;
+    border-radius: 9px;
+    overflow: hidden;
+    font-size: 0.74rem;
+    font-weight: 700;
+    border: 1px solid var(--border);
+    box-shadow: 0 6px 14px -8px rgba(0, 0, 0, 0.5);
+}
+
+.badge .b-l { padding: 6px 10px; background: var(--surface-strong); color: var(--muted); }
+.badge .b-v { padding: 6px 10px; color: var(--on-accent); background: var(--accent); }
+.badge.c2 .b-v { background: var(--accent2); }
+.badge.c3 .b-v { background: var(--accent3); }
+.badge.ok .b-v { background: var(--ok); color: #05210f; }
+
+.note {
+    font-size: 0.78rem;
+    color: var(--muted);
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 1px dashed var(--border);
+}
+
+.note.warn { border-color: var(--danger); color: var(--danger); }
+
+/* ---------- FAQ ---------- */
+.page-head { padding: 56px 0 8px; }
+
+.faq-list { display: grid; gap: 12px; max-width: 860px; }
 
 .faq {
-    background: var(--card-soft);
+    border-radius: 18px;
     border: 1px solid var(--border);
-    border-radius: 14px;
-    transition: border-color 0.2s;
+    background: var(--surface);
+    backdrop-filter: blur(16px);
+    transition: border-color 0.2s, background 0.2s;
 }
 
-.faq:hover,
-.faq[open] {
-    border-color: var(--border-strong);
-}
+.faq:hover, .faq[open] { border-color: var(--border-strong); }
+.faq[open] { background: var(--surface-strong); }
 
 .faq summary {
     list-style: none;
     cursor: pointer;
-    padding: 16px 22px;
+    padding: 20px 24px;
     font-weight: 700;
-    font-size: 0.95rem;
+    font-size: 0.98rem;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 16px;
 }
 
-.faq summary::-webkit-details-marker {
-    display: none;
-}
+.faq summary::-webkit-details-marker { display: none; }
 
 .faq summary::after {
     content: "+";
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 1.3rem;
-    color: var(--accent);
-    transition: transform 0.25s;
-}
-
-.faq[open] summary::after {
-    transform: rotate(45deg);
-}
-
-.faq p {
-    padding: 0 22px 18px;
-    color: var(--text-muted);
-    font-size: 0.9rem;
-    line-height: 1.75;
-}
-
-footer {
-    margin-top: 40px;
-    border-top: 1px solid var(--border);
-    padding: 30px 24px;
-    text-align: center;
-    color: var(--text-muted);
-    font-size: 0.85rem;
-    background: var(--footer);
-    backdrop-filter: blur(12px);
-}
-
-.reveal {
-    opacity: 0;
-    transform: translateY(28px);
-    transition: opacity 0.8s ease, transform 0.8s ease;
-    transition-delay: var(--delay, 0s);
-}
-
-.reveal.visible {
-    opacity: 1;
-    transform: none;
-}
-
-/* ---- Erişilebilirlik ---- */
-.skip-link {
-    position: absolute;
-    left: 16px;
-    top: -70px;
-    z-index: 200;
-    background: var(--accent-2);
-    color: #fff;
-    padding: 10px 18px;
-    border-radius: 999px;
-    font-weight: 700;
-    font-size: 0.88rem;
-    text-decoration: none;
-    transition: top 0.2s;
-}
-
-.skip-link:focus {
-    top: 12px;
-}
-
-.sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-}
-
-a:focus-visible,
-button:focus-visible,
-summary:focus-visible {
-    outline: 3px solid var(--accent-3);
-    outline-offset: 3px;
-}
-
-main:focus {
-    outline: none;
-}
-
-.stat-sub {
-    font-size: 0.8rem;
-    font-weight: 700;
-    color: var(--accent);
-}
-
-.stat-sub:empty {
-    display: none;
-}
-
-.to-top {
-    position: fixed;
-    right: 20px;
-    bottom: 20px;
-    z-index: 30;
-    width: 48px;
-    height: 48px;
+    flex: none;
+    width: 30px;
+    height: 30px;
     border-radius: 50%;
-    border: 1px solid var(--border-strong);
-    cursor: pointer;
-    color: #fff;
-    font-size: 1.3rem;
-    font-weight: 700;
-    background: linear-gradient(135deg, var(--accent-3), var(--accent-2));
-    box-shadow: 0 10px 26px var(--glow);
-    opacity: 0;
-    visibility: hidden;
-    transform: translateY(12px);
-    transition: opacity 0.25s, transform 0.25s, visibility 0.25s;
+    display: grid;
+    place-items: center;
+    font-size: 1.2rem;
+    color: var(--on-accent);
+    background: var(--grad);
+    transition: transform 0.3s;
 }
 
-.to-top.visible {
-    opacity: 1;
-    visibility: visible;
-    transform: none;
-}
+.faq[open] summary::after { transform: rotate(135deg); }
 
-.to-top.visible:hover {
-    transform: translateY(-3px);
-}
+.faq .ans { padding: 0 24px 22px; color: var(--muted); font-size: 0.92rem; animation: fadeUp 0.35s both; }
 
-@media (prefers-reduced-motion: reduce) {
-    html {
-        scroll-behavior: auto;
-    }
+/* ---------- Bug report ---------- */
+.bug-grid { display: grid; grid-template-columns: 1.4fr 0.6fr; gap: 18px; align-items: start; padding-bottom: 24px; }
 
-    .to-top {
-        transition: none;
-    }
-}
+.bug-form { padding: 30px; display: grid; gap: 18px; }
 
-/* ---- Ban riski uyarı penceresi ---- */
-.modal-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 100;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-    background: rgba(40, 0, 0, 0.78);
-    backdrop-filter: blur(6px);
-    animation: fadeIn 0.2s ease;
-}
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 
-.modal-backdrop[hidden] {
-    display: none;
-}
+.field { display: grid; gap: 7px; }
 
-.modal {
-    width: min(100%, 460px);
-    background: linear-gradient(160deg, #4a0d0d, #1f0505);
-    border: 2px solid #ef4444;
-    border-radius: 20px;
-    padding: 28px 26px;
-    color: #ffe4e4;
-    text-align: center;
-    box-shadow: 0 0 0 6px rgba(239, 68, 68, 0.15), 0 30px 70px -10px rgba(220, 38, 38, 0.55);
-    animation: popIn 0.22s ease;
-}
+.field label { font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+.field label em { color: var(--danger); font-style: normal; }
 
-.modal-icon {
-    font-size: 2.6rem;
-    margin-bottom: 8px;
-}
-
-.modal h3 {
-    font-size: 1.3rem;
-    margin-bottom: 12px;
-    color: #fecaca;
-}
-
-.modal p {
-    font-size: 0.9rem;
-    line-height: 1.75;
-    color: #fbd5d5;
-    margin-bottom: 22px;
-}
-
-.modal-actions {
-    display: flex;
-    gap: 12px;
-    justify-content: center;
-    flex-wrap: wrap;
-}
-
-.modal-actions button {
-    cursor: pointer;
-    border-radius: 999px;
-    padding: 12px 22px;
-    font-weight: 700;
-    font-size: 0.88rem;
-    border: 1px solid transparent;
-    transition: transform 0.2s, box-shadow 0.2s;
-}
-
-.modal-actions button:hover {
-    transform: translateY(-2px);
-}
-
-.modal-actions button:focus-visible {
-    outline: 3px solid #fff;
-    outline-offset: 2px;
-}
-
-.modal-cancel {
-    background: transparent;
-    color: #ffe4e4;
-    border-color: rgba(254, 202, 202, 0.45) !important;
-}
-
-.modal-accept {
-    background: linear-gradient(135deg, #ef4444, #b91c1c);
-    color: #fff;
-    box-shadow: 0 8px 22px rgba(220, 38, 38, 0.5);
-}
-
-@keyframes fadeIn {
-    from { opacity: 0; }
-    to { opacity: 1; }
-}
-
-@keyframes popIn {
-    from { opacity: 0; transform: scale(0.94) translateY(10px); }
-    to { opacity: 1; transform: none; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .modal-backdrop,
-    .modal {
-        animation: none;
-    }
-}
-
-@media (max-width: 760px) {
-    .stats-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .menu {
-        order: 3;
-        width: 100%;
-        justify-content: center;
-    }
-
-    .panel {
-        padding: 24px 18px;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .sun,
-    .stars {
-        animation: none;
-    }
-
-    .reveal {
-        opacity: 1;
-        transform: none;
-        transition: none;
-    }
-}
-
-/* ---- Dosya doğrulama ---- */
-:root[data-theme="dusk"] {
-    --ok: #4ade80;
-}
-
-:root[data-theme="golden"] {
-    --ok: #15803d;
-}
-
-.dropzone {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    max-width: 640px;
-    margin: 0 auto;
-    padding: 36px 20px;
-    text-align: center;
-    color: var(--text-muted);
-    font-weight: 600;
-    font-size: 0.92rem;
-    border: 2px dashed var(--border-strong);
-    border-radius: 18px;
-    background: var(--card-soft);
-    cursor: pointer;
-    transition: border-color 0.2s, background 0.2s;
-}
-
-.dropzone:hover,
-.dropzone.dragover {
-    border-color: var(--accent);
-    background: var(--glow);
-}
-
-.dropzone:focus-within {
-    outline: 3px solid var(--accent-3);
-    outline-offset: 3px;
-}
-
-.dropzone-icon {
-    font-size: 2rem;
-}
-
-.verify-result {
-    max-width: 640px;
-    margin: 18px auto 0;
-}
-
-.verify-result:empty {
-    display: none;
-}
-
-.verify-card {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 16px 18px;
-    font-size: 0.85rem;
-    line-height: 1.6;
-    color: var(--text-muted);
-    background: var(--card-soft);
-    border: 1px solid var(--border);
+.field input, .field select, .field textarea {
+    width: 100%;
+    padding: 13px 15px;
     border-radius: 14px;
-}
-
-.verify-card.ok {
-    border-color: var(--ok);
-}
-
-.verify-card.bad {
-    border-color: var(--danger);
-}
-
-.verify-title {
-    font-size: 1rem;
-    font-weight: 700;
+    border: 1px solid var(--border);
+    background: var(--soft);
     color: var(--text);
+    font-size: 0.9rem;
+    transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.verify-card.ok .verify-title {
-    color: var(--ok);
+.field select option { color: #0c1a33; background: #fff; }
+.field textarea { resize: vertical; min-height: 110px; }
+.field textarea.mono { min-height: 140px; }
+
+.field input:focus, .field select:focus, .field textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px var(--glow);
 }
 
-.verify-card.bad .verify-title {
-    color: var(--danger);
+.field.invalid input, .field.invalid textarea { border-color: var(--danger); }
+.field .err { display: none; font-size: 0.74rem; color: var(--danger); }
+.field.invalid .err { display: block; }
+
+.checks { display: grid; gap: 10px; }
+
+.check { display: flex; align-items: center; gap: 10px; font-size: 0.86rem; color: var(--muted); cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+.form-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.form-actions button.btn { font-family: inherit; }
+
+.tips { padding: 26px; display: grid; gap: 14px; }
+.tips h3 { font-size: 1.02rem; }
+.tips ol { padding-left: 20px; display: grid; gap: 10px; color: var(--muted); font-size: 0.86rem; }
+
+/* ---------- Footer ---------- */
+footer {
+    margin-top: 72px;
+    border-top: 1px solid var(--border);
+    background: var(--nav-scrolled);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
 }
 
-/* ---- Destek ---- */
-.support-box {
+.foot-grid {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr 1fr;
+    gap: 32px;
+    padding: 44px 0 28px;
+}
+
+.foot-grid p { color: var(--muted); font-size: 0.86rem; max-width: 420px; margin-top: 14px; }
+.foot-grid h4 { font-size: 0.82rem; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent); margin-bottom: 14px; }
+.foot-grid ul { list-style: none; display: grid; gap: 10px; }
+.foot-grid ul a { text-decoration: none; color: var(--muted); font-size: 0.88rem; transition: color 0.2s; }
+.foot-grid ul a:hover { color: var(--text); }
+
+.foot-bottom {
+    border-top: 1px solid var(--border);
+    padding: 20px 0 28px;
     display: flex;
-    align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 12px 16px;
-    max-width: 760px;
-    margin: 24px auto 0;
-    padding: 16px 22px;
-    font-size: 0.9rem;
-    color: var(--text-muted);
-    background: var(--card-soft);
-    border: 1px solid var(--border);
-    border-radius: 14px;
+    gap: 12px;
+    font-size: 0.78rem;
+    color: var(--muted);
 }
 
-.footer-links {
-    margin-top: 10px;
-}
-
-.footer-links a {
-    color: var(--accent);
+.y2027 {
     font-weight: 700;
+    letter-spacing: 1px;
+    background: var(--grad);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
 }
 
-/* ---- Skeleton yükleme ---- */
-.skeleton {
-    display: block;
-    max-width: 100%;
-    border-radius: 8px;
-    background: linear-gradient(90deg, var(--card-soft) 0%, var(--border) 50%, var(--card-soft) 100%);
-    background-size: 200% 100%;
-    animation: shimmer 1.4s linear infinite;
+/* ---------- Toast & reveal ---------- */
+#toast {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    z-index: 90;
+    transform: translate(-50%, 30px);
+    opacity: 0;
+    pointer-events: none;
+    padding: 13px 22px;
+    border-radius: 999px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    background: var(--surface-strong);
+    border: 1px solid var(--border-strong);
+    backdrop-filter: blur(16px);
+    box-shadow: var(--shadow);
+    transition: opacity 0.3s, transform 0.3s;
 }
 
-.skeleton-card:hover {
-    transform: none;
-    border-color: var(--border);
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+.reveal { opacity: 0; transform: translateY(26px); transition: opacity 0.8s ease, transform 0.8s ease; transition-delay: var(--d, 0s); }
+.reveal.in { opacity: 1; transform: none; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1000px) {
+    .hero { grid-template-columns: 1fr; padding-top: 40px; }
+    .hero-visual { min-height: 360px; }
+    .gh-grid, .bug-grid { grid-template-columns: 1fr; }
+    .feature, .feature.wide { grid-column: span 6; }
+    .foot-grid { grid-template-columns: 1fr 1fr; }
+    .foot-grid > :first-child { grid-column: span 2; }
 }
 
-@keyframes shimmer {
-    from { background-position: 200% 0; }
-    to { background-position: -200% 0; }
+@media (max-width: 720px) {
+    .nav-in { padding: 10px 16px; }
+    .links { order: 3; width: 100%; overflow-x: auto; justify-content: space-between; }
+    .links a { padding: 8px 12px; font-size: 0.8rem; }
+    .wrap { padding: 0 16px; }
+    .feature, .feature.wide { grid-column: span 12; }
+    .row2 { grid-template-columns: 1fr; }
+    .counters { grid-template-columns: 1fr; }
+    .stat-card { min-width: 0; padding: 10px 14px; }
+    .stat-card.s1 { left: 0; }
+    .stat-card.s2 { right: 0; }
+    .foot-grid { grid-template-columns: 1fr; }
+    .foot-grid > :first-child { grid-column: auto; }
+    .hero h1 { letter-spacing: -1.5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .skeleton {
-        animation: none;
-    }
-}
-
-/* ---- Mobilde / düşük güçte backdrop-filter kapat ---- */
-@media (max-width: 760px), (prefers-reduced-transparency: reduce) {
-    .topbar,
-    .pill,
-    .btn-lg.secondary,
-    .dl-info,
-    .stat-card,
-    .panel,
-    footer,
-    .modal-backdrop {
-        -webkit-backdrop-filter: none;
-        backdrop-filter: none;
-    }
-
-    :root[data-theme="dusk"] {
-        --card: rgba(30, 12, 45, 0.84);
-        --bar: rgba(26, 11, 46, 0.94);
-    }
-
-    :root[data-theme="golden"] {
-        --card: rgba(255, 247, 237, 0.9);
-        --bar: rgba(255, 237, 213, 0.95);
-    }
+    * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+    .reveal { opacity: 1; transform: none; }
+    .pl-m { stroke-dashoffset: 0; }
 }
 </style>
 </head>
-<body>
+<body class="locked">
 
-<a class="skip-link" href="#main" data-i18n="skipLink"></a>
-
-<div class="scenery" aria-hidden="true">
-    <div class="stars"></div>
-    <div class="sun-haze"></div>
-    <div class="sun"></div>
-    <svg class="mountains" viewBox="0 0 1440 320" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-        <path class="back" d="M0 220 L120 150 L240 205 L380 110 L520 200 L660 140 L800 215 L960 120 L1100 195 L1240 135 L1360 190 L1440 160 L1440 320 L0 320 Z"/>
-        <path class="front" d="M0 270 L160 215 L300 260 L460 200 L620 262 L780 225 L940 270 L1100 210 L1260 265 L1440 225 L1440 320 L0 320 Z"/>
-    </svg>
+<!-- Preloader -->
+<div id="preloader" role="status" aria-label="Yükleniyor">
+    <div class="pl-wrap">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+            <defs>
+                <linearGradient id="plGrad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stop-color="#5eead4"/>
+                    <stop offset="0.6" stop-color="#a78bfa"/>
+                    <stop offset="1" stop-color="#f0abfc"/>
+                </linearGradient>
+            </defs>
+            <circle class="pl-ring2" cx="60" cy="60" r="44"/>
+            <circle class="pl-ring" cx="60" cy="60" r="54" pathLength="100"/>
+            <path class="pl-m" pathLength="100" d="M36 84V36l24 28 24-28v48"/>
+        </svg>
+        <div class="pl-text">MESNEVI_EXTERNAL</div>
+    </div>
 </div>
 
-<header class="topbar">
-    <div class="topbar-inner">
-        <a class="brand" href="#">
-            <div class="brand-logo">M</div>
-            <div class="brand-name">MESNEVI External</div>
-        </a>
-        <nav class="menu" data-i18n-aria="navLabel">
-            <a href="#download" data-i18n="navDownload"></a>
-            <a href="#verify" data-i18n="navVerify"></a>
-            <a href="#faq" data-i18n="navFaq"></a>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<header class="nav" id="nav">
+    <div class="nav-in">
+        <a class="brand" href="#/"><span class="logo">M</span><span>mesnevi_external</span></a>
+        <nav class="links" aria-label="Ana menü">
+            <a href="#/" data-nav="home">Ana Sayfa</a>
+            <a href="#/ozellikler" data-nav="ozellikler">Özellikler</a>
+            <a href="#/sss" data-nav="sss">SSS</a>
+            <a href="#/hata" data-nav="hata">Hata Bildirimi</a>
         </nav>
-        <div class="header-nav">
-            <button class="pill" id="langBtn" type="button"><span aria-hidden="true">🌐</span> <span id="langLabel">EN</span></button>
-            <button class="pill" id="themeBtn" type="button"><span id="themeIcon" aria-hidden="true">🌅</span> <span id="themeLabel"></span></button>
-            <a class="pill" href="https://github.com/bxiefr/mesnevi_external" target="_blank" rel="noopener" data-i18n-aria="githubAria"><span aria-hidden="true">⚡</span> GitHub</a>
+        <div class="actions">
+            <button class="chip" id="snowBtn" type="button" aria-pressed="true" title="Kar yağışını aç/kapat"><span class="dot"></span>❄ Kar</button>
+            <button class="chip" id="themeBtn" type="button" title="Temayı değiştir"><span id="themeIcon">☾</span><span id="themeLabel">Karanlık</span></button>
+            <a class="chip" id="ghNav" target="_blank" rel="noopener">⚡ GitHub</a>
         </div>
     </div>
 </header>
 
-<main id="main" tabindex="-1">
-    <section class="hero">
-        <h1 data-i18n="heroTitle"></h1>
-        <p data-i18n="heroDesc"></p>
-        <div class="hero-actions">
-            <div class="dl-col">
-                <a class="btn-lg primary" id="downloadMain" target="_blank" rel="noopener">
-                    <span aria-hidden="true">⬇️</span>
-                    <span><span data-i18n="dlMainTitle"></span><br><small data-i18n="dlMainNote"></small></span>
-                </a>
-                <div class="dl-info" id="infoMain"></div>
-            </div>
-            <div class="dl-col">
-                <a class="btn-lg secondary" id="downloadNeon" target="_blank" rel="noopener">
-                    <span aria-hidden="true">✨</span>
-                    <span><span data-i18n="dlNeonTitle"></span><br><small data-i18n="dlNeonNote"></small></span>
-                </a>
-                <div class="dl-info" id="infoNeon"></div>
-            </div>
-        </div>
-    </section>
+<main>
+    <!-- ANA SAYFA -->
+    <div class="view" data-view="home">
+        <div class="wrap">
+            <section class="hero">
+                <div>
+                    <div class="eyebrow reveal"><span class="pulse"></span><span>Aktif geliştirme</span><span>·</span><b>Go <span class="goVer"></span></b><span>·</span><span>2027</span></div>
+                    <h1 class="reveal" style="--d:.08s"><span class="grad-text">mesnevi</span>_external</h1>
+                    <p class="lead reveal" style="--d:.16s">Counter-Strike 2 için Go ile yazılmış, ultra hafif bir external overlay. Oyun sürecine dokunmadan dışarıdan çalışır, offset'leri otomatik takip eder ve tek bir çalıştırılabilir dosya olarak gelir.</p>
+                    <div class="hero-actions reveal" style="--d:.24s">
+                        <a class="btn primary" id="heroGh" target="_blank" rel="noopener">⬇ GitHub'dan İndir</a>
+                        <a class="btn ghost" href="#/ozellikler">Özellikleri Keşfet</a>
+                        <a class="btn ghost" href="#/hata">Hata Bildir</a>
+                    </div>
+                    <div class="mini-stats reveal" style="--d:.32s">
+                        <div><strong class="goVer"></strong><span>Go sürümü</span></div>
+                        <div><strong>Win32</strong><span>GDI arayüz</span></div>
+                        <div><strong>Açık</strong><span>kaynak kod</span></div>
+                    </div>
+                </div>
 
-    <div class="stats-grid">
-        <div class="stat-card">
-            <div class="stat-value" id="offsetValue"></div>
-            <div class="stat-sub" id="offsetRel"></div>
-            <div class="stat-label" data-i18n="statOffset"></div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-value" id="goValue">—</div>
-            <div class="stat-label" data-i18n="statEngine"></div>
+                <div class="hero-visual reveal" style="--d:.2s" aria-hidden="true">
+                    <div class="orbit"></div>
+                    <div class="orbit o2"></div>
+                    <div class="core">M</div>
+                    <div class="stat-card glass s1"><small>DURUM</small><strong>● Aktif</strong></div>
+                    <div class="stat-card glass s2"><small>SON OFFSET SENKRONU</small><strong class="rel" data-hero="offset">…</strong></div>
+                    <div class="stat-card glass s3"><small>SON COMMIT</small><strong><span data-hero="branch">…</span> · <span class="rel" data-hero="commit">…</span></strong></div>
+                    <div class="stat-card glass s4"><small>YILDIZ</small><strong>★ <span data-hero="stars">…</span></strong></div>
+                </div>
+            </section>
+
+            <section class="section" id="ozellikler">
+                <div class="section-head reveal">
+                    <span class="kicker">Özellikler</span>
+                    <h2>Küçük, hızlı ve düzenli bir overlay.</h2>
+                    <p>Mimari kararların her biri tek bir hedefe hizmet ediyor: düşük gecikme, kolay bakım ve güncel kalan offset'ler.</p>
+                </div>
+                <div class="feature-grid" id="featureGrid"></div>
+            </section>
+
+            <section class="section" id="github">
+                <div class="section-head reveal">
+                    <span class="kicker">GitHub</span>
+                    <h2>Proje nabzı, canlı.</h2>
+                    <p>Yıldız sayısı, son commit ve offset senkronu doğrudan depodan okunur.</p>
+                </div>
+                <div class="gh-grid">
+                    <div class="glass gh-main reveal">
+                        <div class="gh-head">
+                            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+                            <div>
+                                <h3 id="ghRepoName"></h3>
+                                <p>Açık kaynak · issue ve katkılara açık</p>
+                            </div>
+                            <a class="btn primary" id="ghBig" target="_blank" rel="noopener" style="margin-left:auto">Depoya Git →</a>
+                        </div>
+                        <div class="counters">
+                            <div class="counter"><strong id="ghStars">…</strong><span>★ Yıldız</span></div>
+                            <div class="counter"><strong id="ghForks">…</strong><span>⑂ Fork</span></div>
+                            <div class="counter"><strong id="ghIssues">…</strong><span>● Açık issue</span></div>
+                        </div>
+                        <div class="timeline">
+                            <div class="tl-item">
+                                <div class="tl-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M3 12h5.5M15.5 12H21"/></svg></div>
+                                <div class="tl-body">
+                                    <small>EN SON COMMIT</small>
+                                    <strong><span id="ghBranch">…</span> · <span class="rel" id="ghCommitTime">…</span></strong>
+                                    <span class="msg" id="ghCommitMsg"></span>
+                                </div>
+                            </div>
+                            <div class="tl-item">
+                                <div class="tl-ico"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-4L4 9m0-5v5h5M4 13a8 8 0 0 0 14 4l2-2m0 5v-5h-5"/></svg></div>
+                                <div class="tl-body">
+                                    <small>OFFSET'LER SON GÜNCELLENDİ</small>
+                                    <strong class="rel" id="ghOffsetTime">…</strong>
+                                    <span class="msg">CI/CD ile 6 saatte bir otomatik senkron</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass gh-side reveal" style="--d:.12s">
+                        <h3>Rozetler</h3>
+                        <div class="badges" id="badges"></div>
+                        <div class="note" id="mockNote" hidden></div>
+                        <a class="btn ghost" id="ghIssuesBtn" target="_blank" rel="noopener">Issue'ları Gör</a>
+                    </div>
+                </div>
+            </section>
         </div>
     </div>
 
-    <section class="section" id="download">
-        <div class="panel">
-            <div class="panel-head">
-                <h2 data-i18n="buildsTitle"></h2>
-                <p data-i18n="buildsDesc"></p>
+    <!-- SSS -->
+    <div class="view" data-view="faq">
+        <div class="wrap">
+            <div class="page-head">
+                <span class="kicker">SSS</span>
+                <h2 style="font-size:clamp(1.9rem,4vw,2.8rem);letter-spacing:-1px;margin-bottom:10px">Sıkça sorulan sorular</h2>
+                <p style="color:var(--muted);max-width:620px">Merak edilenlerin kısa cevapları. Aradığını bulamazsan Hata Bildirimi sayfasından ya da GitHub Issues'tan yaz.</p>
             </div>
-            <div class="branches" id="branches"></div>
+            <div class="section" style="padding-top:28px"><div class="faq-list" id="faqList"></div></div>
         </div>
-    </section>
+    </div>
 
-    <section class="section" id="verify">
-        <div class="panel">
-            <div class="panel-head">
-                <h2 data-i18n="verifyTitle"></h2>
-                <p data-i18n="verifyDesc"></p>
+    <!-- HATA BİLDİRİMİ -->
+    <div class="view" data-view="bug">
+        <div class="wrap">
+            <div class="page-head">
+                <span class="kicker">Hata Bildirimi</span>
+                <h2 style="font-size:clamp(1.9rem,4vw,2.8rem);letter-spacing:-1px;margin-bottom:10px">Bir sorun mu buldun?</h2>
+                <p style="color:var(--muted);max-width:640px">Formu doldur, sana hazır bir GitHub issue taslağı oluşturalım. Ne kadar ayrıntı verirsen sorun o kadar hızlı çözülür.</p>
             </div>
-            <label class="dropzone" id="dropzone" for="verifyInput">
-                <span class="dropzone-icon" aria-hidden="true">🔐</span>
-                <span data-i18n="verifyDrop"></span>
-                <input type="file" id="verifyInput" class="sr-only">
-            </label>
-            <div class="verify-result" id="verifyResult" role="status" aria-live="polite"></div>
-        </div>
-    </section>
+            <div class="section bug-grid" style="padding-top:28px">
+                <form class="glass bug-form" id="bugForm" novalidate>
+                    <div class="row2">
+                        <div class="field">
+                            <label for="bType">Sorun türü <em>*</em></label>
+                            <select id="bType">
+                                <option>Overlay / ekran sorunu</option>
+                                <option>Oyun sürümü – offset uyuşmazlığı</option>
+                                <option>Çökme veya donma</option>
+                                <option>Yapılandırma sorunu</option>
+                                <option>Diğer</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="bBranch">Kullandığın sürüm (branch)</label>
+                            <select id="bBranch"></select>
+                        </div>
+                    </div>
+                    <div class="row2">
+                        <div class="field">
+                            <label for="bGame">CS2 sürümü / build</label>
+                            <input id="bGame" type="text" placeholder="örn. 1.40.x ya da build numarası">
+                        </div>
+                        <div class="field">
+                            <label for="bOs">İşletim sistemi</label>
+                            <input id="bOs" type="text" value="Windows 11">
+                        </div>
+                    </div>
+                    <div class="field" id="fTitle">
+                        <label for="bTitle">Kısa başlık <em>*</em></label>
+                        <input id="bTitle" type="text" maxlength="120" placeholder="örn. Overlay beyaz ekran gösteriyor">
+                        <span class="err">Lütfen kısa bir başlık yaz.</span>
+                    </div>
+                    <div class="field" id="fDesc">
+                        <label for="bDesc">Ne oluyor? <em>*</em></label>
+                        <textarea id="bDesc" placeholder="Beklediğin davranış ile gerçekte olan arasındaki farkı anlat."></textarea>
+                        <span class="err">Lütfen sorunu birkaç cümleyle açıkla.</span>
+                    </div>
+                    <div class="field">
+                        <label for="bSteps">Yeniden üretme adımları</label>
+                        <textarea id="bSteps" placeholder="1. CS2'yi başlat&#10;2. Uygulamayı aç&#10;3. ..."></textarea>
+                    </div>
+                    <div class="field">
+                        <label for="bLog">Log / hata çıktısı</label>
+                        <textarea id="bLog" class="mono" placeholder="Varsa konsol çıktısını buraya yapıştır."></textarea>
+                    </div>
+                    <div class="checks">
+                        <label class="check"><input type="checkbox" id="cGame" checked> Uygulamayı çalıştırmadan önce CS2'yi başlattım</label>
+                        <label class="check"><input type="checkbox" id="cOff"> En güncel offset'lerle denedim</label>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn primary" type="submit">GitHub Issues'ta Aç ↗</button>
+                        <button class="btn ghost" type="button" id="copyBtn">Metni Kopyala</button>
+                    </div>
+                    <div class="note" id="formNote" hidden></div>
+                </form>
 
-    <section class="section" id="faq">
-        <div class="panel">
-            <div class="panel-head">
-                <h2 data-i18n="faqTitle"></h2>
-                <p data-i18n="faqDesc"></p>
-            </div>
-            <div class="faq-list" id="faqList"></div>
-            <div class="support-box">
-                <span data-i18n="supportText"></span>
-                <a class="btn" href="https://github.com/bxiefr/mesnevi_external/issues/new/choose" target="_blank" rel="noopener" data-i18n-aria="supportAria"><span aria-hidden="true">🐞</span> <span data-i18n="supportBtn"></span></a>
+                <aside class="glass tips">
+                    <h3>Hızlı kontrol listesi</h3>
+                    <ol>
+                        <li>Önce CS2'yi, sonra uygulamayı çalıştır.</li>
+                        <li>Sorun yeni bir oyun güncellemesinden sonra başladıysa offset senkronunun tamamlanmasını bekle.</li>
+                        <li>Aynı sorun için açık bir issue olup olmadığına bak.</li>
+                        <li>Log paylaşırken kişisel bilgilerini sil.</li>
+                    </ol>
+                    <a class="btn ghost" id="ghIssuesBtn2" target="_blank" rel="noopener">Açık Issue'lar</a>
+                </aside>
             </div>
         </div>
-    </section>
+    </div>
 </main>
 
-<button type="button" class="to-top" id="toTop" data-i18n-aria="toTopLabel"><span aria-hidden="true">↑</span></button>
-
-<div class="sr-only" id="srStatus" role="status" aria-live="polite"></div>
-
-<div class="modal-backdrop" id="riskModal" role="alertdialog" aria-modal="true" aria-labelledby="riskTitle" aria-describedby="riskText" hidden>
-    <div class="modal">
-        <div class="modal-icon" aria-hidden="true">⚠️</div>
-        <h3 id="riskTitle" data-i18n="riskTitle"></h3>
-        <p id="riskText" data-i18n="riskText"></p>
-        <div class="modal-actions">
-            <button type="button" class="modal-cancel" id="riskCancel" data-i18n="riskCancel"></button>
-            <button type="button" class="modal-accept" id="riskAccept" data-i18n="riskAccept"></button>
+<footer>
+    <div class="wrap">
+        <div class="foot-grid">
+            <div>
+                <a class="brand" href="#/"><span class="logo">M</span><span>mesnevi_external</span></a>
+                <p>Go <span class="goVer"></span> ile geliştirilmiş, Counter-Strike 2 odaklı external overlay. Hafif, modüler ve açık kaynak.</p>
+            </div>
+            <div>
+                <h4>Sayfalar</h4>
+                <ul>
+                    <li><a href="#/">Ana Sayfa</a></li>
+                    <li><a href="#/ozellikler">Özellikler</a></li>
+                    <li><a href="#/sss">SSS</a></li>
+                    <li><a href="#/hata">Hata Bildirimi</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Bağlantılar</h4>
+                <ul>
+                    <li><a id="fGh" target="_blank" rel="noopener">GitHub Deposu</a></li>
+                    <li><a id="fIssues" target="_blank" rel="noopener">Issues</a></li>
+                    <li><a id="fReleases" target="_blank" rel="noopener">Sürümler</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="foot-bottom">
+            <span>© <span class="y2027" id="yr">2027</span> mesnevi_external · Bağımsız bir topluluk projesidir; Valve veya Counter-Strike ile bağlantılı değildir.</span>
+            <span>Bu tür araçların kullanımı Valve kurallarına aykırıdır ve hesap yasağına yol açabilir. Sorumluluk kullanıcıya aittir.</span>
         </div>
     </div>
-</div>
-
-<footer>
-    <p>&copy; 2026 MESNEVI External | CS2 Memory &amp; Visualization Engine</p>
-    <p class="footer-links"><a href="https://github.com/bxiefr/mesnevi_external/issues/new/choose" target="_blank" rel="noopener" data-i18n="footerIssues"></a></p>
 </footer>
 
+<div id="toast" role="status" aria-live="polite"></div>
+
 <script>
-const OWNER = "bxiefr";
-const REPO = "mesnevi_external";
-const SITE_URL = "https://bxiefr.github.io/mesnevi_external/";
-const DEFAULT_BRANCH = "v1.9.2";
-const NEON_BRANCH = "v1.9.3";
-const HIDDEN_BRANCHES = ["cli"];
-const TIME_ZONE = "Europe/Istanbul";
-const API = `https://api.github.com/repos/${OWNER}/${REPO}`;
-const STATUS_BRANCH = "cli";
-const STATUS_PATH = "docs/status.json";
-const STATUS_URL = `https://raw.githubusercontent.com/${OWNER}/${REPO}/${STATUS_BRANCH}/${STATUS_PATH}`;
-const RELEASES_CACHE_KEY = "releases_cache_v1";
-const zipUrl = branch => `https://github.com/${OWNER}/${REPO}/archive/refs/heads/${encodeURIComponent(branch)}.zip`;
-
-const DICT = {
-    tr: {
-        locale: "tr-TR",
-        themeDusk: "Alacakaranlık",
-        themeGolden: "Günbatımı",
-        heroTitle: "mesnevi_external",
-        heroDesc: "Go dili ile geliştirilmiş ultra hafif Win32 GDI arayüzü. Dinamik offset senkronizasyonu ile tam uyumlu performans.",
-        loading: "Yükleniyor...",
-        statOffset: "Son Offset Güncellemesi",
-        statEngine: "Derleme Motoru",
-        buildsTitle: "Sürümler ve Derlemeler",
-        buildsDesc: "CI/CD otomasyonu tarafından güncellenen aktif dallar (branches):",
-        githubLoading: "GitHub verileri çekiliyor...",
-        tagDefault: "Varsayılan",
-        tagPre: "Ön Sürüm",
-        lastUpdate: "Son Güncelleme:",
-        inspectDownload: "İncele & İndir",
-        unknownDate: "Bilinmiyor",
-        fetchError: "Veriler çekilemedi.",
-        navDownload: "İndir",
-        navFaq: "SSS",
-        dlMainTitle: "Stabil Sürümü İndir",
-        dlMainNote: `stabil · ${DEFAULT_BRANCH}`,
-        dlNeonTitle: "Yeni Özellikleri Dene",
-        dlNeonNote: `en güncel · ${NEON_BRANCH}`,
-        autoSuffix: " (Otomatik)",
-        themeSystem: "Sistem",
-        themeTime: "Saate göre",
-        navVerify: "Doğrula",
-        verifyTitle: "Dosyanı Doğrula",
-        verifyDesc: "İndirdiğin .exe dosyasını buraya bırak. SHA-256 değeri tarayıcında hesaplanır, dosya hiçbir yere yüklenmez.",
-        verifyDrop: "Dosyayı buraya sürükle ya da seçmek için tıkla",
-        verifyComputing: "SHA-256 hesaplanıyor...",
-        verifyWaiting: "Release bilgisi bekleniyor, karşılaştırma birazdan yapılacak...",
-        verifyNoData: "Release bilgisi alınamadı, karşılaştırma yapılamıyor. Aşağıdaki hash'i kendin kontrol et.",
-        verifyOk: "✓ Dosya doğrulandı",
-        verifyOkDetail: "Hash şu release ile birebir eşleşti:",
-        verifyBad: "✗ Eşleşmedi, dosyayı çalıştırma",
-        verifyBadDetail: "Bu sitedeki güncel release'lerin hiçbiriyle eşleşmedi. Eski bir sürüm olabilir ya da dosya değiştirilmiş olabilir.",
-        verifyNameClash: "Dosya adı bir release ile aynı ama hash farklı, dosya değiştirilmiş olabilir.",
-        verifyTooLarge: "Dosya çok büyük (en fazla 256 MB).",
-        verifyUnsupported: "Tarayıcın bu sayfada SHA-256 hesaplayamıyor (HTTPS gerekir).",
-        verifyReadError: "Dosya okunamadı.",
-        verifyFileLabel: "Dosya:",
-        verifyYourHash: "Senin dosyanın SHA-256 değeri",
-        supportText: "Bir hata mı buldun ya da bir önerin mi var?",
-        supportBtn: "GitHub'da bildir",
-        supportAria: "GitHub Issues sayfasında bildir (yeni sekmede açılır)",
-        footerIssues: "Hata bildir / öneri gönder",
-        pageTitle: "MESNEVI External | CS2 Memory & Visualization Engine",
-        pageDesc: "mesnevi_external: Go ile geliştirilmiş ultra hafif Win32 GDI arayüzü. Dinamik offset senkronizasyonu ile güncel sürümleri incele ve indir.",
-        riskTitle: "Ban Riski Uyarısı",
-        riskText: "Bu yazılımın kullanımı Valve kurallarına aykırıdır. Hesabın VAC veya başka bir sistem tarafından kalıcı olarak banlanabilir. Hiçbir yazılım tamamen risksiz değildir ve tüm sorumluluk sana aittir.",
-        riskCancel: "Vazgeç",
-        riskAccept: "Kabul ediyorum, indir",
-        skipLink: "Ana içeriğe geç",
-        navLabel: "Ana menü",
-        langAria: "Dili İngilizce yap",
-        themeAriaPrefix: "Temayı değiştir, şu anki tema:",
-        githubAria: "GitHub deposu (yeni sekmede açılır)",
-        toTopLabel: "Sayfanın başına dön",
-        copyAria: "SHA-256 değerini kopyala",
-        copy: "Kopyala",
-        copied: "Kopyalandı ✓",
-        sizeLabel: "Boyut",
-        downloadsLabel: "indirme",
-        publishedLabel: "Yayın:",
-        changelogTitle: "Son değişiklikler",
-        releaseLoading: "Release bilgisi yükleniyor...",
-        noRelease: "Bu sürüm için release bulunamadı, buton zip olarak indirir.",
-        noHash: "Bu release için SHA-256 bulunamadı.",
-        staleNote: "GitHub'a ulaşılamadı, son bilinen veri gösteriliyor.",
-        faqTitle: "SIKÇA SORULAN SORULAR",
-        faqDesc: "Merak edilenler ve kısa cevapları",
-        faq: [
-            {
-                q: "Nasıl kullanılır?",
-                a: "Güncel branch'i GitHub sayfasından indir, Counter-Strike 2'yi başlat ve uygulamayı çalıştır. Özellikleri F1-F10 tuşlarıyla açıp kapatabilir, END tuşuyla uygulamayı kapatabilirsin."
-            },
-            {
-                q: "İndirdiğim dosyayı nasıl doğrularım?",
-                a: "İndirme butonunun altında dosyanın SHA-256 değeri yazar. Dosyayı Doğrula bölümüne bırakırsan karşılaştırmayı site senin yerine yapar, dosya bilgisayarından çıkmaz. Komutla yapmak istersen: PowerShell'de Get-FileHash .\\dosya_adi.exe -Algorithm SHA256 veya komut satırında certutil -hashfile dosya_adi.exe SHA256 komutuyla kendi dosyanın hash'ini hesapla. İki değer birebir aynı değilse dosyayı çalıştırma."
-            },
-            {
-                q: "Offsetler nasıl güncelleniyor?",
-                a: "Offsetler CI/CD otomasyonuyla otomatik olarak senkronize edilir. Son güncellemenin tam tarihi ve saati sayfanın üstündeki Son Offset Güncellemesi kartında görünür."
-            },
-            {
-                q: "Oyun güncellenince ne olur?",
-                a: "Oyun güncellendiği anda güncel offset bilgileri tarafımızca anında çekilir ve programa aktarılır."
-            },
-            {
-                q: "Hangi branch'i indirmeliyim?",
-                a: `En yeni özellikleri istiyorsan ${NEON_BRANCH} branch'ini, stabil ve sorunsuz bir sürüm istiyorsan ${DEFAULT_BRANCH} branch'ini tercih etmelisin.`
-            },
-            {
-                q: "Kaynak kodu açık mı?",
-                a: "Evet, kaynak kod GitHub deposunda herkese açıktır. İndirmeden önce İncele & İndir butonuyla içeriğini kontrol edebilirsin."
-            },
-            {
-                q: "Hesabım banlanır mı?",
-                a: "Hiçbir yazılım tamamen risksiz değildir. Bu tür araçların kullanımı Valve kurallarına aykırıdır ve VAC veya başka bir sistem tarafından hesabının yasaklanmasına yol açabilir. Kullanım tamamen kendi sorumluluğundadır."
-            }
-        ]
-    },
-    en: {
-        locale: "en-US",
-        themeDusk: "Twilight",
-        themeGolden: "Sunset",
-        heroTitle: "mesnevi_external",
-        heroDesc: "Ultra-lightweight Win32 GDI overlay interface built with Go. Fully compatible performance powered by dynamic offset synchronization.",
-        loading: "Loading...",
-        statOffset: "Last Offset Sync",
-        statEngine: "Build Engine",
-        buildsTitle: "Releases & Builds",
-        buildsDesc: "Active branches updated automatically via CI/CD pipelines:",
-        githubLoading: "Fetching GitHub repository data...",
-        tagDefault: "Default",
-        tagPre: "Pre-release",
-        lastUpdate: "Last Update:",
-        inspectDownload: "Inspect & Download",
-        unknownDate: "Unknown",
-        fetchError: "Failed to fetch repository data.",
-        navDownload: "Download",
-        navFaq: "FAQ",
-        dlMainTitle: "Download Stable Build",
-        dlMainNote: `stable · ${DEFAULT_BRANCH}`,
-        dlNeonTitle: "Try Newest Features",
-        dlNeonNote: `latest · ${NEON_BRANCH}`,
-        autoSuffix: " (Auto)",
-        themeSystem: "System",
-        themeTime: "By time",
-        navVerify: "Verify",
-        verifyTitle: "Verify Your File",
-        verifyDesc: "Drop the .exe you downloaded here. The SHA-256 is computed in your browser, the file is never uploaded.",
-        verifyDrop: "Drag a file here or click to choose",
-        verifyComputing: "Computing SHA-256...",
-        verifyWaiting: "Waiting for release info, the comparison will run shortly...",
-        verifyNoData: "Release info could not be loaded, so no comparison is possible. Check the hash below yourself.",
-        verifyOk: "✓ File verified",
-        verifyOkDetail: "The hash matches this release exactly:",
-        verifyBad: "✗ No match, do not run this file",
-        verifyBadDetail: "It does not match any current release listed on this site. It may be an older build or the file may have been modified.",
-        verifyNameClash: "The file name matches a release but the hash differs, the file may have been modified.",
-        verifyTooLarge: "File is too large (256 MB max).",
-        verifyUnsupported: "Your browser cannot compute SHA-256 on this page (HTTPS required).",
-        verifyReadError: "Could not read the file.",
-        verifyFileLabel: "File:",
-        verifyYourHash: "SHA-256 of your file",
-        supportText: "Found a bug or have a suggestion?",
-        supportBtn: "Report on GitHub",
-        supportAria: "Report on GitHub Issues (opens in a new tab)",
-        footerIssues: "Report a bug / suggest",
-        pageTitle: "MESNEVI External | CS2 Memory & Visualization Engine",
-        pageDesc: "mesnevi_external: Ultra-lightweight Win32 GDI overlay interface built with Go. Inspect and download the latest builds with dynamic offset synchronization.",
-        riskTitle: "Ban Risk Warning",
-        riskText: "Using this software violates Valve's rules. Your account may be permanently banned by VAC or another system. No software is completely risk-free and all responsibility is yours.",
-        riskCancel: "Cancel",
-        riskAccept: "I accept, download",
-        skipLink: "Skip to main content",
-        navLabel: "Main menu",
-        langAria: "Switch language to Turkish",
-        themeAriaPrefix: "Change theme, current theme:",
-        githubAria: "GitHub repository (opens in a new tab)",
-        toTopLabel: "Back to top",
-        copyAria: "Copy SHA-256 value",
-        copy: "Copy",
-        copied: "Copied ✓",
-        sizeLabel: "Size",
-        downloadsLabel: "downloads",
-        publishedLabel: "Published:",
-        changelogTitle: "Recent changes",
-        releaseLoading: "Loading release info...",
-        noRelease: "No release found for this version, the button downloads a zip.",
-        noHash: "No SHA-256 found for this release.",
-        staleNote: "Could not reach GitHub, showing last known data.",
-        faqTitle: "FREQUENTLY ASKED QUESTIONS",
-        faqDesc: "Common questions with short answers",
-        faq: [
-            {
-                q: "How do I use it?",
-                a: "Download the current branch from the GitHub page, launch Counter-Strike 2, then run the application. Toggle features with F1-F10 and close the application with the END key."
-            },
-            {
-                q: "How do I verify the file I downloaded?",
-                a: "The SHA-256 of the file is shown under the download button. If you drop the file into the Verify section, the site compares it for you and the file never leaves your computer. To do it by command instead: compute the hash of your copy with Get-FileHash .\\file_name.exe -Algorithm SHA256 in PowerShell, or certutil -hashfile file_name.exe SHA256 in cmd. If the two values do not match exactly, do not run the file."
-            },
-            {
-                q: "How are offsets updated?",
-                a: "Offsets are synchronized automatically by the CI/CD pipeline. The exact date and time of the last update is shown in the Last Offset Sync card at the top of the page."
-            },
-            {
-                q: "What happens when the game updates?",
-                a: "As soon as the game updates, the latest offset data is fetched by us instantly and delivered to the program."
-            },
-            {
-                q: "Which branch should I download?",
-                a: `If you want the newest features, choose the ${NEON_BRANCH} branch. If you want a stable, trouble-free version, choose ${DEFAULT_BRANCH}.`
-            },
-            {
-                q: "Is the source code open?",
-                a: "Yes, the source code is public in the GitHub repository. You can review it with the Inspect & Download button before downloading."
-            },
-            {
-                q: "Can my account get banned?",
-                a: "No software is completely risk-free. Using tools like this violates Valve's rules and may get your account banned by VAC or another system. You use it entirely at your own risk."
-            }
-        ]
-    }
+/* =========================================================
+   CONFIG: düzenlenebilir tüm alanlar burada
+   ========================================================= */
+const CONFIG = {
+    OWNER: "bxiefr",                 // GitHub kullanıcı / organizasyon adı
+    REPO: "mesnevi_external",        // Depo adı
+    DEFAULT_BRANCH: "v1.8.9",        // Offset tarihi için bakılacak ana branch
+    BRANCHES: ["v1.8.9", "v1.9.0"],  // Hata formunda gösterilecek sürümler
+    HIDDEN_BRANCHES: ["cli"],        // "Son commit" hesabında yok sayılacak branch'ler
+    STATUS_BRANCH: "cli",            // CI'ın status.json yazdığı branch
+    STATUS_PATH: "docs/status.json", // { "offset_sync": ISO-tarih, ... }
+    GO_VERSION: "1.27.4",
+    LICENSE: "MIT",                  // Deponun lisansına göre değiştir
+    YEAR: 2027,
+    USE_MOCK: false,                 // true: GitHub'a hiç istek atma, örnek veri göster
+    REFRESH_MS: 5 * 60 * 1000,       // GitHub verisini yenileme aralığı
+    PRELOADER_MS: 1900               // Yükleme animasyonunun asgari süresi
 };
 
-function computeAutoTheme() {
-    const hour = new Date().getHours();
-    return (hour >= 6 && hour < 18) ? "golden" : "dusk";
+const REPO_URL = `https://github.com/${CONFIG.OWNER}/${CONFIG.REPO}`;
+const API = `https://api.github.com/repos/${CONFIG.OWNER}/${CONFIG.REPO}`;
+const STATUS_URL = `https://raw.githubusercontent.com/${CONFIG.OWNER}/${CONFIG.REPO}/${CONFIG.STATUS_BRANCH}/${CONFIG.STATUS_PATH}`;
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+const enc = encodeURIComponent;
+
+function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
 }
 
-function detectLang() {
-    const fromUrl = new URLSearchParams(location.search).get("lang");
-    if (fromUrl === "tr" || fromUrl === "en") return fromUrl;
-    const saved = readStorage("lang");
-    if (saved === "tr" || saved === "en") return saved;
-    const browser = (navigator.languages && navigator.languages[0]) || navigator.language || "tr";
-    return /^tr\b/i.test(browser) ? "tr" : "en";
+function readStore(k) { try { return localStorage.getItem(k); } catch { return null; } }
+function writeStore(k, v) { try { localStorage.setItem(k, v); } catch {} }
+
+/* =========================================================
+   Statik bağlantılar ve metinler
+   ========================================================= */
+function wireStatic() {
+    $$(".goVer").forEach(n => n.textContent = CONFIG.GO_VERSION);
+    $("#yr").textContent = CONFIG.YEAR;
+    $("#ghRepoName").textContent = `${CONFIG.OWNER}/${CONFIG.REPO}`;
+    ["#ghNav", "#heroGh", "#ghBig", "#fGh"].forEach(s => { $(s).href = REPO_URL; });
+    ["#ghIssuesBtn", "#ghIssuesBtn2", "#fIssues"].forEach(s => { $(s).href = `${REPO_URL}/issues`; });
+    $("#fReleases").href = `${REPO_URL}/branches`;
+
+    const sel = $("#bBranch");
+    CONFIG.BRANCHES.forEach(b => sel.append(new Option(b, b)));
+    const other = new Option("Emin değilim", "bilinmiyor");
+    sel.append(other);
 }
 
-const THEME_MODES = ["system", "auto", "dusk", "golden"];
-const systemDarkQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-
-function readThemeMode() {
-    const saved = readStorage("theme");
-    return THEME_MODES.includes(saved) ? saved : "system";
-}
-
-function resolveTheme(mode) {
-    if (mode === "dusk" || mode === "golden") return mode;
-    if (mode === "auto") return computeAutoTheme();
-    return systemDarkQuery && !systemDarkQuery.matches ? "golden" : "dusk";
-}
-
-const state = {
-    lang: detectLang(),
-    themeMode: readThemeMode(),
-    theme: resolveTheme(readThemeMode()),
-    branches: null,
-    branchError: false,
-    offsetDate: undefined,
-    releases: null,
-    releasesFailed: false,
-    releasesStale: false
+/* =========================================================
+   Özellikler
+   ========================================================= */
+const ICONS = {
+    layers: "M12 3 3 8l9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5",
+    bolt: "M13 2 4 14h7l-1 8 9-12h-7l1-8Z",
+    grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+    sliders: "M4 6h8m4 0h4M4 12h2m4 0h10M4 18h10m4 0h2M14 4v4M8 10v4M16 16v4",
+    chip: "M9 3v2m6-2v2M9 19v2m6-2v2M3 9h2m-2 6h2m14-6h2m-2 6h2M7 7h10v10H7z",
+    refresh: "M20 11a8 8 0 0 0-14-4L4 9m0-5v5h5M4 13a8 8 0 0 0 14 4l2-2m0 5v-5h-5",
+    box: "M12 3 4 7v10l8 4 8-4V7l-8-4Zm0 9 8-5m-8 5v9m0-9L4 7",
+    code: "m8 8-5 4 5 4m8-8 5 4-5 4M14 5l-4 14"
 };
 
-function readStorage(key) {
-    try {
-        return localStorage.getItem(key);
-    } catch {
-        return null;
-    }
+const FEATURES = [
+    { icon: "layers", title: "Overlay mimarisi", wide: true, text: "Win32 GDI üzerinde çizilen şeffaf bir katman. Oyun sürecine bağlanmadan, yalnızca dışarıdan okuma yapan external yaklaşımı kullanır; arayüz katmanı ile veri katmanı birbirinden ayrıdır.", tags: ["Win32 GDI", "External", "Şeffaf katman"] },
+    { icon: "bolt", title: "Düşük gecikme", text: "Hafif okuma döngüsü ve gereksiz bellek ayırmayan çizim yolu sayesinde kare başına iş yükü küçük kalır.", tags: ["Performans", "Az CPU"] },
+    { icon: "grid", title: "Modüler yapı", text: "Her özellik kendi modülünde yaşar. F1–F10 tuşlarıyla tek tek açılıp kapanır, yeni modül eklemek mevcut kodu bozmaz.", tags: ["Modüler", "F1–F10"] },
+    { icon: "sliders", title: "Kolay yapılandırma", text: "Sade bir yapılandırma dosyası ve anlaşılır varsayılanlar. Kurulum için derleme ya da ek bağımlılık gerekmez.", tags: ["Sıfır kurulum", "Varsayılanlar"] },
+    { icon: "chip", title: `Go ${CONFIG.GO_VERSION} avantajları`, text: "Tek bir statik çalıştırılabilir dosya, hızlı derleme, güvenli eşzamanlılık ve güncel standart kütüphane. Dağıtımı ve bakımı kolaylaştırır.", tags: [`Go ${CONFIG.GO_VERSION}`, "Tek exe", "Goroutine"], isNew: true },
+    { icon: "refresh", title: "Otomatik offset senkronu", wide: true, text: "CI/CD hattı offset kaynağını düzenli aralıklarla çeker, ilgili sürüm branch'lerine yazar ve durum dosyasını günceller. Son senkron zamanı bu sayfada göreli olarak görünür.", tags: ["CI/CD", "6 saatte bir", "Çoklu branch"] },
+    { icon: "box", title: "Hafif paket", text: "Küçük boyutlu çıktı, hızlı açılış. İndir, CS2'yi başlat, çalıştır.", tags: ["Taşınabilir"] },
+    { icon: "code", title: "Açık kaynak", text: "Kodun tamamı GitHub'da. İndirmeden önce inceleyebilir, issue açabilir ya da katkı verebilirsin.", tags: ["Şeffaf", "Katkıya açık"] }
+];
+
+function svgIcon(name) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    const p = document.createElementNS(ns, "path");
+    p.setAttribute("d", ICONS[name]);
+    svg.append(p);
+    return svg;
 }
 
-function writeStorage(key, value) {
-    try {
-        localStorage.setItem(key, value);
-    } catch {}
-}
-
-function t(key) {
-    return DICT[state.lang][key];
-}
-
-function formatFullDate(isoString) {
-    const date = new Date(isoString);
-    if (Number.isNaN(date.getTime())) return null;
-    return new Intl.DateTimeFormat(t("locale"), {
-        timeZone: TIME_ZONE,
-        dateStyle: "full",
-        timeStyle: "long"
-    }).format(date);
-}
-
-function formatShortDate(isoString) {
-    const date = new Date(isoString);
-    if (Number.isNaN(date.getTime())) return null;
-    return new Intl.DateTimeFormat(t("locale"), {
-        timeZone: TIME_ZONE,
-        dateStyle: "medium"
-    }).format(date);
-}
-
-function formatSize(bytes) {
-    if (typeof bytes !== "number" || bytes <= 0) return null;
-    if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-}
-
-function element(tag, className, text) {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text !== undefined) node.textContent = text;
-    return node;
-}
-
-/* ---------- Release verisi ---------- */
-
-const isSha = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
-const normalizeTag = value => String(value || "").trim().toLowerCase().replace(/^v/, "");
-const safeUrl = value => (typeof value === "string" && value.startsWith("https://github.com/")) ? value : null;
-
-function parseRelease(release) {
-    const asset = (release.assets || []).find(item => /\.exe$/i.test(item.name));
-    const body = release.body || "";
-
-    let sha = null;
-    if (asset && typeof asset.digest === "string") {
-        sha = asset.digest.replace(/^sha256:/i, "").toLowerCase();
-    }
-    if (!isSha(sha)) {
-        const match = body.match(/SHA-?256[\s\S]*?\b([a-fA-F0-9]{64})\b/);
-        sha = match ? match[1].toLowerCase() : null;
-    }
-
-    const goMatch = body.match(/\*\*Go:\*\*\s*v?([\d.]+)/i);
-
-    const lines = body.split(/\r?\n/);
-    const start = lines.findIndex(line => /^#+\s*(changelog|değişiklikler)/i.test(line.trim()));
-    const changelog = [];
-    if (start >= 0) {
-        for (let i = start + 1; i < lines.length && changelog.length < 5; i++) {
-            const line = lines[i].trim();
-            if (/^#/.test(line)) break;
-            if (/^[-*]\s+/.test(line)) changelog.push(line.replace(/^[-*]\s+/, "").slice(0, 200));
-        }
-    }
-
-    return {
-        tag: release.tag_name,
-        prerelease: Boolean(release.prerelease),
-        published: release.published_at || null,
-        assetName: asset ? asset.name : null,
-        assetUrl: asset ? safeUrl(asset.browser_download_url) : null,
-        size: asset ? asset.size : null,
-        downloads: asset ? asset.download_count : null,
-        sha: isSha(sha) ? sha : null,
-        go: goMatch ? goMatch[1] : null,
-        changelog
-    };
-}
-
-function releaseFor(branchName) {
-    if (!state.releases) return null;
-    const wanted = normalizeTag(branchName);
-    return state.releases.find(release => normalizeTag(release.tag) === wanted) || null;
-}
-
-async function loadReleases() {
-    try {
-        const list = await fetchJson(`${API}/releases?per_page=20`);
-        state.releases = list.filter(release => !release.draft).map(parseRelease);
-        state.releasesFailed = false;
-        state.releasesStale = false;
-        writeStorage(RELEASES_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), data: state.releases }));
-    } catch {
-        try {
-            const cached = JSON.parse(readStorage(RELEASES_CACHE_KEY) || "null");
-            if (cached && Array.isArray(cached.data)) {
-                state.releases = cached.data;
-                state.releasesStale = true;
-                state.releasesFailed = false;
-                return;
-            }
-        } catch {}
-        state.releases = null;
-        state.releasesFailed = true;
-    }
-}
-
-/* ---------- Render ---------- */
-
-const langUrl = lang => (lang === "en" ? `${SITE_URL}?lang=en` : SITE_URL);
-
-function setMeta(selector, value) {
-    const node = document.querySelector(selector);
-    if (node) node.setAttribute("content", value);
-}
-
-function updateSeo() {
-    document.title = t("pageTitle");
-    setMeta('meta[name="description"]', t("pageDesc"));
-    setMeta('meta[property="og:description"]', t("pageDesc"));
-    setMeta('meta[name="twitter:description"]', t("pageDesc"));
-    setMeta('meta[property="og:locale"]', state.lang === "tr" ? "tr_TR" : "en_US");
-    setMeta('meta[property="og:locale:alternate"]', state.lang === "tr" ? "en_US" : "tr_TR");
-    const canonical = document.querySelector('link[rel="canonical"]');
-    if (canonical) canonical.href = langUrl(state.lang);
-}
-
-function renderStatic() {
-    document.documentElement.lang = state.lang;
-    updateSeo();
-    document.querySelectorAll("[data-i18n]").forEach(node => {
-        node.textContent = t(node.dataset.i18n);
-    });
-    document.querySelectorAll("[data-i18n-aria]").forEach(node => {
-        node.setAttribute("aria-label", t(node.dataset.i18nAria));
-    });
-    document.getElementById("langLabel").textContent = state.lang === "tr" ? "EN" : "TR";
-    document.getElementById("langBtn").setAttribute("aria-label", t("langAria"));
-}
-
-function renderTheme() {
-    state.theme = resolveTheme(state.themeMode);
-    document.documentElement.dataset.theme = state.theme;
-
-    const icons = { system: "🖥️", auto: "🕒", dusk: "🌇", golden: "🌅" };
-    const labels = {
-        system: t("themeSystem"),
-        auto: t("themeTime"),
-        dusk: t("themeDusk"),
-        golden: t("themeGolden")
-    };
-    const label = labels[state.themeMode];
-    document.getElementById("themeIcon").textContent = icons[state.themeMode];
-    document.getElementById("themeLabel").textContent = label;
-    document.getElementById("themeBtn").setAttribute("aria-label", `${t("themeAriaPrefix")} ${label}`);
-
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", state.theme === "dusk" ? "#1a0b2e" : "#fda4af");
-}
-
-function relativeTime(isoString) {
-    const date = new Date(isoString);
-    if (Number.isNaN(date.getTime())) return null;
-    const seconds = Math.round((date.getTime() - Date.now()) / 1000);
-    const abs = Math.abs(seconds);
-    const rtf = new Intl.RelativeTimeFormat(t("locale"), { numeric: "auto" });
-    if (abs < 60) return rtf.format(0, "second");
-    if (abs < 3600) return rtf.format(Math.round(seconds / 60), "minute");
-    if (abs < 86400) return rtf.format(Math.round(seconds / 3600), "hour");
-    if (abs < 2592000) return rtf.format(Math.round(seconds / 86400), "day");
-    if (abs < 31536000) return rtf.format(Math.round(seconds / 2592000), "month");
-    return rtf.format(Math.round(seconds / 31536000), "year");
-}
-
-function renderOffsetRelative() {
-    const target = document.getElementById("offsetRel");
-    const relative = state.offsetDate ? relativeTime(state.offsetDate) : null;
-    target.textContent = relative || "";
-}
-
-function renderOffset() {
-    const target = document.getElementById("offsetValue");
-    if (state.offsetDate === undefined) {
-        const bar = skeletonBar("min(220px, 70%)", "1.1rem");
-        bar.style.margin = "4px auto";
-        target.replaceChildren(bar, loadingNote(t("loading")));
-        renderOffsetRelative();
-        return;
-    }
-    const formatted = state.offsetDate ? formatFullDate(state.offsetDate) : null;
-    target.textContent = formatted || t("unknownDate");
-    renderOffsetRelative();
-}
-
-function skeletonBar(width, height, radius) {
-    const bar = element("div", "skeleton");
-    bar.style.width = width;
-    bar.style.height = height;
-    if (radius) bar.style.borderRadius = radius;
-    bar.setAttribute("aria-hidden", "true");
-    return bar;
-}
-
-function loadingNote(text) {
-    return element("span", "sr-only", text);
-}
-
-function renderGoVersion() {
-    const target = document.getElementById("goValue");
-    const release = releaseFor(DEFAULT_BRANCH) || (state.releases || []).find(item => item.go) || null;
-    target.textContent = release && release.go ? `Go ${release.go}` : "—";
-}
-
-function copyHash(button, hash) {
-    const done = () => {
-        button.textContent = t("copied");
-        const status = document.getElementById("srStatus");
-        status.textContent = t("copied");
-        setTimeout(() => {
-            button.textContent = t("copy");
-            status.textContent = "";
-        }, 1500);
-    };
-    try {
-        navigator.clipboard.writeText(hash).then(done, () => {});
-    } catch {}
-}
-
-function renderDlInfo(containerId, branchName) {
-    const box = document.getElementById(containerId);
-    box.replaceChildren();
-    box.removeAttribute("aria-busy");
-
-    if (state.releasesFailed) {
-        box.append(element("div", "stale-note", t("fetchError")));
-        return;
-    }
-    if (!state.releases) {
-        box.setAttribute("aria-busy", "true");
-        box.append(
-            skeletonBar("75%", "0.9rem"),
-            skeletonBar("55%", "0.8rem"),
-            skeletonBar("100%", "2.6rem", "8px"),
-            loadingNote(t("releaseLoading"))
-        );
-        return;
-    }
-
-    const release = releaseFor(branchName);
-    if (!release || !release.assetName) {
-        box.append(element("div", "", t("noRelease")));
-        return;
-    }
-
-    const fileRow = element("div", "dl-row");
-    fileRow.append(element("span", "dl-file", release.assetName));
-    if (release.prerelease) fileRow.append(element("span", "tag pre", t("tagPre")));
-    box.append(fileRow);
-
-    const parts = [];
-    const size = formatSize(release.size);
-    if (size) parts.push(`${t("sizeLabel")}: ${size}`);
-    if (typeof release.downloads === "number") {
-        parts.push(`${release.downloads.toLocaleString(t("locale"))} ${t("downloadsLabel")}`);
-    }
-    const published = release.published ? formatShortDate(release.published) : null;
-    if (published) parts.push(`${t("publishedLabel")} ${published}`);
-    if (parts.length) box.append(element("div", "", parts.join(" · ")));
-
-    if (release.sha) {
-        const head = element("div", "dl-row");
-        head.append(element("span", "hash-label", "SHA-256"));
-        const button = element("button", "copy-btn", t("copy"));
-        button.type = "button";
-        button.setAttribute("aria-label", t("copyAria"));
-        button.addEventListener("click", () => copyHash(button, release.sha));
-        head.append(button);
-        box.append(head, element("div", "hash", release.sha));
-    } else {
-        box.append(element("div", "stale-note", t("noHash")));
-    }
-
-    if (release.changelog.length) {
-        const details = element("details", "changelog");
-        details.append(element("summary", "", t("changelogTitle")));
-        const list = element("ul");
-        release.changelog.forEach(item => list.append(element("li", "", item)));
-        details.append(list);
-        box.append(details);
-    }
-
-    if (state.releasesStale) box.append(element("div", "stale-note", t("staleNote")));
-}
-
-function renderBranches() {
-    const container = document.getElementById("branches");
-    container.replaceChildren();
-    container.removeAttribute("aria-busy");
-
-    if (state.branchError) {
-        container.append(element("div", "notice error", t("fetchError")));
-        return;
-    }
-    if (!state.branches) {
-        container.setAttribute("aria-busy", "true");
-        for (let i = 0; i < 2; i++) {
-            const card = element("div", "branch skeleton-card");
-            const meta = element("div", "branch-meta");
-            meta.append(skeletonBar("150px", "1.1rem"), skeletonBar("260px", "0.8rem"));
-            card.append(meta, skeletonBar("150px", "40px", "999px"));
-            container.append(card);
-        }
-        container.append(loadingNote(t("githubLoading")));
-        return;
-    }
-
-    state.branches.forEach(branch => {
-        const card = element("div", "branch");
-        const meta = element("div", "branch-meta");
-        const title = element("div", "branch-title");
-        const leaf = element("span", "", "🌿");
-        leaf.setAttribute("aria-hidden", "true");
-        title.append(leaf, document.createTextNode(` ${branch.name}`));
-        if (branch.name === DEFAULT_BRANCH) title.append(element("span", "tag", t("tagDefault")));
-        const release = releaseFor(branch.name);
-        if (release && release.prerelease) title.append(element("span", "tag pre", t("tagPre")));
-
-        const formatted = branch.date ? formatFullDate(branch.date) : null;
-        meta.append(title, element("div", "branch-time", `${t("lastUpdate")} ${formatted || t("unknownDate")}`));
-
-        const link = element("a", "btn");
-        link.href = `https://github.com/${OWNER}/${REPO}/tree/${encodeURIComponent(branch.name)}`;
-        link.target = "_blank";
-        link.rel = "noopener";
-        const box = element("span", "", "📦");
-        box.setAttribute("aria-hidden", "true");
-        link.append(box, document.createTextNode(` ${t("inspectDownload")}`));
-
-        card.append(meta, link);
-        container.append(card);
+function renderFeatures() {
+    const grid = $("#featureGrid");
+    FEATURES.forEach((f, i) => {
+        const card = el("article", `glass spot feature reveal${f.wide ? " wide" : ""}`);
+        card.style.setProperty("--d", `${(i % 3) * 0.08}s`);
+        const top = el("div", "f-top");
+        const ico = el("div", "f-icon");
+        ico.append(svgIcon(f.icon));
+        top.append(ico);
+        if (f.isNew) top.append(el("span", "tag new", "Yeni"));
+        const tags = el("div", "tags");
+        f.tags.forEach(t => tags.append(el("span", "tag", t)));
+        card.append(top, el("h3", "", f.title), el("p", "", f.text), tags);
+        grid.append(card);
     });
 }
+
+/* =========================================================
+   SSS
+   ========================================================= */
+const FAQ = [
+    { q: "mesnevi_external nedir?", a: "Counter-Strike 2 için geliştirilmiş, Go diliyle yazılmış bir external overlay projesidir. Oyun belleğini dışarıdan okuyup şeffaf bir pencerede çizim yapar; amaç hafif, hızlı ve bakımı kolay bir araç sunmaktır." },
+    { q: "External overlay nasıl çalışır?", a: "Uygulama oyunun içine kod yüklemez. Ayrı bir süreç olarak çalışır, gerekli verileri bellekten okur ve Win32 GDI ile oyunun üzerinde duran şeffaf bir pencereye çizer. Bu yüzden CS2'yi önce başlatıp ardından uygulamayı çalıştırman gerekir." },
+    { q: `Go ${CONFIG.GO_VERSION} gereksinimleri neler?`, a: `Hazır derlenmiş sürümü kullanıyorsan Go kurman gerekmez. Kaynaktan derlemek istersen Go ${CONFIG.GO_VERSION} veya üzeri ile Windows ortamı yeterlidir. Depoyu klonla, ilgili branch'e geç ve go build komutunu çalıştır.` },
+    { q: "Offset güncellemelerini nasıl takip ederim?", a: "Ana sayfadaki GitHub bölümünde offset'lerin en son ne zaman güncellendiği \"X saat önce\" biçiminde görünür. Aynı bilgi depodaki durum dosyasından ve branch'lerin commit geçmişinden de doğrulanabilir." },
+    { q: "Oyun güncellenince ne olur?", a: "Oyun güncellemesi offset'leri değiştirir. Otomatik senkron en geç birkaç saat içinde yeni değerleri çeker ve branch'lere yazar. O ana kadar uygulama yanlış çizim yapabilir; güncel branch'i yeniden indirmen yeterlidir." },
+    { q: "Hangi branch'i indirmeliyim?", a: `${CONFIG.DEFAULT_BRANCH} stabil ve sorunsuz sürümdür. ${CONFIG.BRANCHES[CONFIG.BRANCHES.length - 1]} ise en yeni özellikleri içerir. Sorun yaşarsan önce stabil sürümü dene.` },
+    { q: "Kaynak kod açık mı?", a: "Evet. Kodun tamamı GitHub'da herkese açıktır. İndirmeden önce inceleyebilir, issue açabilir ve katkı gönderebilirsin." },
+    { q: "Ekranda sorun yaşıyorum, ne yapmalıyım?", a: "Önce CS2'yi, ardından uygulamayı başlattığından emin ol. Sorun sürerse Hata Bildirimi sayfasındaki formu doldur; sürüm, offset durumu ve adımlarla birlikte GitHub issue taslağı hazırlanır." },
+    { q: "Hesabım banlanabilir mi?", a: "Hiçbir yazılım tamamen risksiz değildir. Bu tür araçların kullanımı Valve kurallarına aykırıdır ve VAC ya da başka bir sistem tarafından hesabının yasaklanmasına yol açabilir. Kullanım tamamen kendi sorumluluğundadır." }
+];
 
 function renderFaq() {
-    const list = document.getElementById("faqList");
-    list.replaceChildren();
-    t("faq").forEach(item => {
-        const entry = element("details", "faq");
-        entry.append(element("summary", "", item.q), element("p", "", item.a));
-        list.append(entry);
+    const list = $("#faqList");
+    FAQ.forEach(item => {
+        const d = el("details", "faq");
+        d.append(el("summary", "", item.q), el("div", "ans", item.a));
+        list.append(d);
     });
 }
 
-function renderDownloads() {
-    const main = releaseFor(DEFAULT_BRANCH);
-    const neon = releaseFor(NEON_BRANCH);
-    document.getElementById("downloadMain").href = (main && main.assetUrl) || zipUrl(DEFAULT_BRANCH);
-    document.getElementById("downloadNeon").href = (neon && neon.assetUrl) || zipUrl(NEON_BRANCH);
-    renderDlInfo("infoMain", DEFAULT_BRANCH);
-    renderDlInfo("infoNeon", NEON_BRANCH);
-    renderGoVersion();
+/* =========================================================
+   Göreli zaman
+   ========================================================= */
+function rel(iso) {
+    const t = new Date(iso).getTime();
+    if (Number.isNaN(t)) return "bilinmiyor";
+    const s = Math.max(0, Math.floor((Date.now() - t) / 1000));
+    if (s < 60) return "az önce";
+    const m = Math.floor(s / 60);
+    if (m < 60) return `${m} dakika önce`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h} saat önce`;
+    const d = Math.floor(h / 24);
+    if (d < 30) return `${d} gün önce`;
+    const mo = Math.floor(d / 30);
+    if (mo < 12) return `${mo} ay önce`;
+    return `${Math.floor(d / 365)} yıl önce`;
 }
 
-function renderAll() {
-    renderStatic();
-    renderTheme();
-    renderDownloads();
-    renderFaq();
-    renderOffset();
-    renderBranches();
-    renderVerify();
+function setRel(node, iso) {
+    if (!node) return;
+    node.classList.add("rel");
+    node.dataset.date = iso;
+    node.textContent = rel(iso);
+    const full = new Date(iso);
+    if (!Number.isNaN(full.getTime())) node.title = full.toLocaleString("tr-TR");
 }
 
-/* ---------- Veri çekme ---------- */
-
-async function fetchJson(url) {
-    const response = await fetch(url, { headers: { Accept: "application/vnd.github+json" } });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return response.json();
+function tickRel() {
+    $$(".rel[data-date]").forEach(n => { n.textContent = rel(n.dataset.date); });
 }
 
-async function loadFromStatusFile() {
-    const response = await fetch(STATUS_URL, { cache: "no-store" });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const data = await response.json();
-    if (!Array.isArray(data.branches)) throw new Error("invalid status.json");
+/* =========================================================
+   GitHub verisi (gerçek API + güvenli örnek veri yedeği)
+   ========================================================= */
+let GH = null;
 
-    state.branches = data.branches
-        .filter(branch => !HIDDEN_BRANCHES.includes(branch.name))
-        .map(branch => ({ name: branch.name, date: branch.updated_at || null }));
-    state.branches.sort((a, b) => (b.name === DEFAULT_BRANCH) - (a.name === DEFAULT_BRANCH));
-    state.branchError = false;
-    state.offsetDate = Object.prototype.hasOwnProperty.call(data, "offset_sync") ? data.offset_sync : null;
-}
-
-async function loadBranchesFromApi() {
-    try {
-        const list = await fetchJson(`${API}/branches`);
-        const visible = list.filter(branch => !HIDDEN_BRANCHES.includes(branch.name));
-        state.branches = await Promise.all(visible.map(async branch => {
-            try {
-                const commit = await fetchJson(branch.commit.url);
-                return { name: branch.name, date: commit.commit.committer.date };
-            } catch {
-                return { name: branch.name, date: null };
-            }
-        }));
-        state.branches.sort((a, b) => (b.name === DEFAULT_BRANCH) - (a.name === DEFAULT_BRANCH));
-        state.branchError = false;
-    } catch {
-        state.branchError = true;
-    }
-}
-
-async function loadOffsetFromApi() {
-    try {
-        const commits = await fetchJson(`${API}/commits?path=offsets.json&sha=${encodeURIComponent(DEFAULT_BRANCH)}&per_page=1`);
-        state.offsetDate = commits.length ? commits[0].commit.committer.date : null;
-    } catch {
-        state.offsetDate = null;
-    }
-}
-
-async function loadRepoData() {
-    const releasesTask = loadReleases().then(() => {
-        renderDownloads();
-        renderBranches();
-        renderVerify();
-    });
-
-    try {
-        await loadFromStatusFile();
-    } catch {
-        await Promise.all([loadBranchesFromApi(), loadOffsetFromApi()]);
-    }
-    renderBranches();
-    renderOffset();
-    await releasesTask;
-}
-
-document.getElementById("langBtn").addEventListener("click", () => {
-    state.lang = state.lang === "tr" ? "en" : "tr";
-    writeStorage("lang", state.lang);
-    try {
-        history.replaceState(null, "", state.lang === "en" ? "?lang=en" : location.pathname);
-    } catch {}
-    renderAll();
-});
-
-document.getElementById("themeBtn").addEventListener("click", () => {
-    const index = THEME_MODES.indexOf(state.themeMode);
-    state.themeMode = THEME_MODES[(index + 1) % THEME_MODES.length];
-    writeStorage("theme", state.themeMode);
-    renderTheme();
-});
-
-if (systemDarkQuery) {
-    const onSystemChange = () => {
-        if (state.themeMode === "system") renderTheme();
+function mockData() {
+    const ago = ms => new Date(Date.now() - ms).toISOString();
+    return {
+        repo: { stars: 128, forks: 19, issues: 3 },
+        offset: { date: ago(2 * 3600e3) },
+        commit: { branch: CONFIG.BRANCHES[CONFIG.BRANCHES.length - 1], date: ago(5 * 3600e3), msg: "chore: örnek commit mesajı" }
     };
-    if (systemDarkQuery.addEventListener) systemDarkQuery.addEventListener("change", onSystemChange);
-    else if (systemDarkQuery.addListener) systemDarkQuery.addListener(onSystemChange);
 }
 
-setInterval(() => {
-    if (state.themeMode === "auto") renderTheme();
-}, 10 * 60 * 1000);
+async function ghJson(url) {
+    const res = await fetch(url, { headers: { Accept: "application/vnd.github+json" } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+}
+
+async function safe(fn, fallback) {
+    try { return { v: await fn(), mock: false }; } catch { return { v: fallback, mock: true }; }
+}
+
+async function fetchRepo() {
+    const r = await ghJson(API);
+    return { stars: r.stargazers_count, forks: r.forks_count, issues: r.open_issues_count };
+}
+
+async function fetchOffset() {
+    try {
+        const res = await fetch(STATUS_URL, { cache: "no-store" });
+        if (!res.ok) throw new Error("status");
+        const d = await res.json();
+        if (!d.offset_sync) throw new Error("empty");
+        return { date: d.offset_sync };
+    } catch {
+        const c = await ghJson(`${API}/commits?path=offsets.json&sha=${enc(CONFIG.DEFAULT_BRANCH)}&per_page=1`);
+        if (!c.length) throw new Error("no commits");
+        return { date: c[0].commit.committer.date };
+    }
+}
+
+async function fetchLastCommit() {
+    const list = await ghJson(`${API}/branches?per_page=30`);
+    const visible = list.filter(b => !CONFIG.HIDDEN_BRANCHES.includes(b.name)).slice(0, 12);
+    const items = await Promise.all(visible.map(async b => {
+        try {
+            const c = await ghJson(b.commit.url);
+            return { branch: b.name, date: c.commit.committer.date, msg: String(c.commit.message || "").split("\n")[0] };
+        } catch { return null; }
+    }));
+    const ok = items.filter(Boolean).sort((a, b) => new Date(b.date) - new Date(a.date));
+    if (!ok.length) throw new Error("no branches");
+    return ok[0];
+}
+
+async function loadGithub() {
+    const m = mockData();
+    if (CONFIG.USE_MOCK) {
+        GH = { ...m, anyMock: true };
+    } else {
+        const [r, o, c] = await Promise.all([safe(fetchRepo, m.repo), safe(fetchOffset, m.offset), safe(fetchLastCommit, m.commit)]);
+        GH = { repo: r.v, offset: o.v, commit: c.v, anyMock: r.mock || o.mock || c.mock };
+    }
+    renderGithub();
+}
+
+const fmtNum = n => new Intl.NumberFormat("tr-TR").format(n);
+
+function renderGithub() {
+    if (!GH) return;
+    $("#ghStars").textContent = fmtNum(GH.repo.stars);
+    $("#ghForks").textContent = fmtNum(GH.repo.forks);
+    $("#ghIssues").textContent = fmtNum(GH.repo.issues);
+    $("#ghBranch").textContent = GH.commit.branch;
+    $("#ghCommitMsg").textContent = GH.commit.msg || "";
+    setRel($("#ghCommitTime"), GH.commit.date);
+    setRel($("#ghOffsetTime"), GH.offset.date);
+
+    $('[data-hero="stars"]').textContent = fmtNum(GH.repo.stars);
+    $('[data-hero="branch"]').textContent = GH.commit.branch;
+    setRel($('[data-hero="commit"]'), GH.commit.date);
+    setRel($('[data-hero="offset"]'), GH.offset.date);
+
+    const note = $("#mockNote");
+    note.hidden = !GH.anyMock;
+    if (GH.anyMock) note.textContent = "Canlı GitHub verisi alınamadı (ya da USE_MOCK açık), bu yüzden örnek veri gösteriliyor. CONFIG içindeki OWNER ve REPO değerlerini kontrol et.";
+    renderBadges();
+}
+
+function badge(label, value, tone, date) {
+    const b = el("span", `badge ${tone || ""}`);
+    const v = el("span", "b-v", value);
+    if (date) setRel(v, date);
+    b.append(el("span", "b-l", label), v);
+    return b;
+}
+
+function renderBadges() {
+    const box = $("#badges");
+    box.replaceChildren();
+    box.append(
+        badge("go", CONFIG.GO_VERSION, ""),
+        badge("lisans", CONFIG.LICENSE, "c2"),
+        badge("platform", "Windows", "c3"),
+        badge("durum", "aktif", "ok"),
+        badge("tür", "CS2 external overlay", "c2")
+    );
+    if (GH) {
+        box.append(
+            badge("son commit", rel(GH.commit.date), "", GH.commit.date),
+            badge("offset", rel(GH.offset.date), "c3", GH.offset.date),
+            badge("yıldız", fmtNum(GH.repo.stars), "c2")
+        );
+    }
+}
+
+/* =========================================================
+   Tema
+   ========================================================= */
+function applyTheme(theme, persist) {
+    document.documentElement.setAttribute("data-theme", theme);
+    const light = theme === "light";
+    $("#themeIcon").textContent = light ? "☀" : "☾";
+    $("#themeLabel").textContent = light ? "Aydınlık" : "Karanlık";
+    const meta = $('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", light ? "#eaf1fc" : "#060914");
+    if (persist) writeStore("mx_theme", theme);
+}
+
+$("#themeBtn").addEventListener("click", () => {
+    const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+    applyTheme(next, true);
+});
+
+/* =========================================================
+   Canvas: orbit parçacıkları + 2027 kar yağışı
+   ========================================================= */
+const cv = $("#fx");
+const ctx = cv.getContext("2d");
+const reduceMotion = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+let W = 0, H = 0, flakes = [], orbs = [], sparks = [];
+let snowOn = readStore("mx_snow") === null ? !reduceMotion : readStore("mx_snow") === "1";
+let snowAlpha = snowOn ? 1 : 0;
+let lastT = 0, running = true;
+
+function rnd(a, b) { return a + Math.random() * (b - a); }
+
+function newFlake(anywhere) {
+    return { x: rnd(0, W), y: anywhere ? rnd(0, H) : rnd(-40, -4), r: rnd(0.8, 3.2), v: 0, drift: rnd(8, 26), ph: rnd(0, 6.28) };
+}
+
+function seedFx() {
+    const n = Math.round(Math.min(170, (W * H) / 9000));
+    flakes = Array.from({ length: n }, () => { const f = newFlake(true); f.v = 22 + f.r * 16; return f; });
+    orbs = Array.from({ length: 6 }, (_, i) => ({ cx: rnd(0.1, 0.9) * W, cy: rnd(0.1, 0.9) * H, rad: rnd(50, 170), ang: rnd(0, 6.28), spd: rnd(0.05, 0.14) * (Math.random() < 0.5 ? -1 : 1), size: rnd(110, 230), k: i % 3 }));
+    sparks = Array.from({ length: 26 }, () => ({ cx: rnd(0, W), cy: rnd(0, H), rad: rnd(30, 120), ang: rnd(0, 6.28), spd: rnd(0.1, 0.35) * (Math.random() < 0.5 ? -1 : 1), r: rnd(0.8, 1.8), ph: rnd(0, 6.28) }));
+}
+
+function resizeFx() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+    cv.style.width = W + "px";
+    cv.style.height = H + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    seedFx();
+}
+
+function frame(ts) {
+    if (!running) return;
+    const dt = Math.min(0.05, (ts - lastT) / 1000 || 0.016);
+    lastT = ts;
+    const light = document.documentElement.getAttribute("data-theme") === "light";
+    const palette = light
+        ? ["rgba(37,99,235,0.13)", "rgba(124,58,237,0.11)", "rgba(219,39,119,0.08)"]
+        : ["rgba(94,234,212,0.14)", "rgba(167,139,250,0.15)", "rgba(240,171,252,0.1)"];
+
+    ctx.clearRect(0, 0, W, H);
+
+    orbs.forEach(o => {
+        o.ang += o.spd * dt;
+        const x = o.cx + Math.cos(o.ang) * o.rad;
+        const y = o.cy + Math.sin(o.ang) * o.rad * 0.7;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, o.size);
+        g.addColorStop(0, palette[o.k]);
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, o.size, 0, 6.2832);
+        ctx.fill();
+    });
+
+    const sparkColor = light ? "37,99,235" : "200,240,255";
+    sparks.forEach(s => {
+        s.ang += s.spd * dt;
+        s.ph += dt * 1.4;
+        const x = s.cx + Math.cos(s.ang) * s.rad;
+        const y = s.cy + Math.sin(s.ang) * s.rad * 0.8;
+        ctx.fillStyle = `rgba(${sparkColor},${0.15 + 0.35 * (0.5 + 0.5 * Math.sin(s.ph))})`;
+        ctx.beginPath();
+        ctx.arc(x, y, s.r, 0, 6.2832);
+        ctx.fill();
+    });
+
+    snowAlpha += ((snowOn ? 1 : 0) - snowAlpha) * Math.min(1, dt * 4);
+    if (snowAlpha > 0.01) {
+        const flakeColor = light ? "70,110,190" : "255,255,255";
+        flakes.forEach(f => {
+            f.y += f.v * dt;
+            f.x += Math.sin(ts / 1000 * 0.6 + f.ph) * f.drift * dt;
+            if (f.y > H + 6) { const nf = newFlake(false); f.x = nf.x; f.y = nf.y; }
+            if (f.x > W + 6) f.x = -6;
+            if (f.x < -6) f.x = W + 6;
+            ctx.fillStyle = `rgba(${flakeColor},${(0.35 + f.r * 0.17) * snowAlpha})`;
+            ctx.beginPath();
+            ctx.arc(f.x, f.y, f.r, 0, 6.2832);
+            ctx.fill();
+        });
+    }
+    requestAnimationFrame(frame);
+}
+
+function syncSnowBtn() {
+    $("#snowBtn").setAttribute("aria-pressed", String(snowOn));
+}
+
+$("#snowBtn").addEventListener("click", () => {
+    snowOn = !snowOn;
+    writeStore("mx_snow", snowOn ? "1" : "0");
+    syncSnowBtn();
+    toast(snowOn ? "2027 kar yağışı açıldı ❄" : "Kar yağışı kapatıldı");
+});
+
+document.addEventListener("visibilitychange", () => {
+    running = !document.hidden;
+    if (running) { lastT = performance.now(); requestAnimationFrame(frame); }
+});
+
+window.addEventListener("resize", resizeFx);
+
+/* =========================================================
+   Router (hash tabanlı görünümler)
+   ========================================================= */
+const TITLES = { home: "mesnevi_external | CS2 External Overlay", faq: "SSS | mesnevi_external", bug: "Hata Bildirimi | mesnevi_external" };
+
+function route() {
+    const seg = (location.hash.replace(/^#\/?/, "").split("?")[0] || "").toLowerCase();
+    const view = seg === "sss" ? "faq" : seg === "hata" ? "bug" : "home";
+    $$(".view").forEach(v => v.classList.toggle("active", v.dataset.view === view));
+
+    const navKey = seg === "sss" ? "sss" : seg === "hata" ? "hata" : seg === "ozellikler" ? "ozellikler" : "home";
+    $$(".links a").forEach(a => a.classList.toggle("active", a.dataset.nav === navKey));
+    document.title = TITLES[view];
+
+    if (view === "home" && (seg === "ozellikler" || seg === "github")) {
+        requestAnimationFrame(() => { const t = document.getElementById(seg); if (t) t.scrollIntoView({ behavior: "smooth" }); });
+    } else {
+        window.scrollTo({ top: 0, behavior: "auto" });
+    }
+}
+
+window.addEventListener("hashchange", route);
+
+document.addEventListener("click", e => {
+    const a = e.target.closest('a[href^="#/"]');
+    if (a && a.getAttribute("href") === (location.hash || "#/")) { e.preventDefault(); route(); }
+});
+
+/* =========================================================
+   Hata formu
+   ========================================================= */
+function buildIssue() {
+    const v = id => $(id).value.trim();
+    const title = `[${v("#bType")}] ${v("#bTitle")}`;
+    const yes = b => (b ? "Evet" : "Hayır");
+    let log = v("#bLog");
+    let truncated = false;
+    if (log.length > 2500) { log = log.slice(0, 2500) + "\n…(kısaltıldı)"; truncated = true; }
+    const body = [
+        "### Sorun türü", v("#bType"), "",
+        "### Ortam",
+        `- Sürüm (branch): ${v("#bBranch")}`,
+        `- CS2 sürümü / build: ${v("#bGame") || "belirtilmedi"}`,
+        `- İşletim sistemi: ${v("#bOs") || "belirtilmedi"}`,
+        `- Uygulamadan önce CS2 başlatıldı: ${yes($("#cGame").checked)}`,
+        `- Güncel offset ile denendi: ${yes($("#cOff").checked)}`, "",
+        "### Açıklama", v("#bDesc"), "",
+        "### Yeniden üretme adımları", v("#bSteps") || "belirtilmedi", "",
+        "### Log", log ? "```\n" + log + "\n```" : "yok"
+    ].join("\n");
+    return { title, body, truncated };
+}
+
+function validate() {
+    let ok = true;
+    [["#fTitle", "#bTitle"], ["#fDesc", "#bDesc"]].forEach(([f, i]) => {
+        const bad = !$(i).value.trim();
+        $(f).classList.toggle("invalid", bad);
+        if (bad) ok = false;
+    });
+    return ok;
+}
+
+function showFormNote(msg, warn) {
+    const n = $("#formNote");
+    n.hidden = !msg;
+    n.className = "note" + (warn ? " warn" : "");
+    n.textContent = msg || "";
+}
+
+$("#bugForm").addEventListener("submit", e => {
+    e.preventDefault();
+    if (!validate()) { showFormNote("Lütfen zorunlu alanları doldur.", true); return; }
+    const { title, body, truncated } = buildIssue();
+    const url = `${REPO_URL}/issues/new?title=${enc(title)}&body=${enc(body)}&labels=bug`;
+    if (url.length > 7500) {
+        showFormNote("Taslak GitHub bağlantısı için fazla uzun. \"Metni Kopyala\" ile kopyalayıp issue sayfasına yapıştır.", true);
+        return;
+    }
+    window.open(url, "_blank", "noopener");
+    showFormNote(truncated ? "Log uzun olduğu için kısaltıldı. Tam logu issue'ya elle ekleyebilirsin." : "GitHub'da issue taslağı açıldı. Göndermeden önce gözden geçir.", false);
+});
+
+$("#copyBtn").addEventListener("click", async () => {
+    if (!validate()) { showFormNote("Lütfen zorunlu alanları doldur.", true); return; }
+    const { title, body } = buildIssue();
+    const text = `${title}\n\n${body}`;
+    try {
+        await navigator.clipboard.writeText(text);
+        toast("Metin panoya kopyalandı");
+    } catch {
+        const ta = el("textarea");
+        ta.value = text;
+        document.body.append(ta);
+        ta.select();
+        try { document.execCommand("copy"); toast("Metin panoya kopyalandı"); } catch { toast("Kopyalanamadı"); }
+        ta.remove();
+    }
+});
+
+["#bTitle", "#bDesc"].forEach(id => $(id).addEventListener("input", () => $(id).closest(".field").classList.remove("invalid")));
+
+/* =========================================================
+   Küçük yardımcılar
+   ========================================================= */
+let toastTimer;
+function toast(msg) {
+    const t = $("#toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 2400);
+}
+
+document.addEventListener("pointermove", e => {
+    const c = e.target.closest && e.target.closest(".spot");
+    if (!c) return;
+    const r = c.getBoundingClientRect();
+    c.style.setProperty("--mx", `${e.clientX - r.left}px`);
+    c.style.setProperty("--my", `${e.clientY - r.top}px`);
+});
 
 function setupReveal() {
-    const observer = new IntersectionObserver(entries => {
-        entries.forEach(entry => {
-            if (!entry.isIntersecting) return;
-            entry.target.classList.add("visible");
-            observer.unobserve(entry.target);
+    const io = new IntersectionObserver(entries => {
+        entries.forEach(en => {
+            if (!en.isIntersecting) return;
+            en.target.classList.add("in");
+            io.unobserve(en.target);
         });
-    }, { threshold: 0.12 });
-
-    document.querySelectorAll(".hero > *, .stat-card, .panel").forEach((node, index) => {
-        node.classList.add("reveal");
-        node.style.setProperty("--delay", `${(index % 3) * 0.12}s`);
-        observer.observe(node);
-    });
+    }, { threshold: 0.1 });
+    $$(".reveal").forEach(n => io.observe(n));
 }
 
-function setupMenuSpy() {
-    const links = document.querySelectorAll(".menu a");
-    const spy = new IntersectionObserver(entries => {
-        entries.forEach(entry => {
-            if (!entry.isIntersecting) return;
-            links.forEach(link => {
-                const active = link.getAttribute("href") === `#${entry.target.id}`;
-                link.classList.toggle("active", active);
-                if (active) link.setAttribute("aria-current", "location");
-                else link.removeAttribute("aria-current");
-            });
-        });
-    }, { rootMargin: "-40% 0px -55% 0px" });
-
-    document.querySelectorAll("section[id]").forEach(section => spy.observe(section));
+function onScroll() {
+    $("#nav").classList.toggle("scrolled", window.scrollY > 8);
 }
 
-let verifyToken = 0;
-const VERIFY_MAX_BYTES = 256 * 1024 * 1024;
+window.addEventListener("scroll", onScroll, { passive: true });
 
-async function sha256Hex(file) {
-    if (!(window.crypto && crypto.subtle)) throw new Error("unsupported");
-    const buffer = await file.arrayBuffer();
-    const digest = await crypto.subtle.digest("SHA-256", buffer);
-    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+function hidePreloader() {
+    const p = $("#preloader");
+    p.classList.add("done");
+    document.body.classList.remove("locked");
+    setTimeout(() => p.remove(), 900);
 }
 
-async function handleVerifyFile(file) {
-    if (!file) return;
-    const token = ++verifyToken;
-
-    if (file.size > VERIFY_MAX_BYTES) {
-        state.verify = { error: "verifyTooLarge" };
-        renderVerify();
-        return;
-    }
-
-    state.verify = { busy: true };
-    renderVerify();
-
-    let result;
-    try {
-        const hash = await sha256Hex(file);
-        result = { name: file.name, size: file.size, hash };
-    } catch (error) {
-        result = { error: error && error.message === "unsupported" ? "verifyUnsupported" : "verifyReadError" };
-    }
-
-    if (token !== verifyToken) return;
-    state.verify = result;
-    renderVerify();
-}
-
-function renderVerify() {
-    const box = document.getElementById("verifyResult");
-    box.replaceChildren();
-    const result = state.verify;
-    if (!result) return;
-
-    const card = element("div", "verify-card");
-    box.append(card);
-
-    if (result.error) {
-        card.classList.add("bad");
-        card.append(element("div", "verify-title", t(result.error)));
-        return;
-    }
-    if (result.busy) {
-        card.append(element("div", "verify-title", t("verifyComputing")));
-        return;
-    }
-
-    if (state.releases) {
-        const matches = state.releases.filter(release => release.sha && release.sha === result.hash);
-        if (matches.length) {
-            card.classList.add("ok");
-            card.append(element("div", "verify-title", t("verifyOk")), element("div", "", t("verifyOkDetail")));
-            matches.forEach(release => {
-                const parts = [`v${normalizeTag(release.tag)}`];
-                if (release.assetName) parts.push(release.assetName);
-                if (release.prerelease) parts.push(`(${t("tagPre")})`);
-                card.append(element("div", "dl-file", parts.join(" · ")));
-            });
-        } else {
-            card.classList.add("bad");
-            card.append(element("div", "verify-title", t("verifyBad")), element("div", "", t("verifyBadDetail")));
-            const sameName = state.releases.some(release =>
-                release.assetName && release.assetName.toLowerCase() === result.name.toLowerCase());
-            if (sameName) card.append(element("div", "", t("verifyNameClash")));
-        }
-    } else {
-        card.append(element("div", "verify-title", t(state.releasesFailed ? "verifyNoData" : "verifyWaiting")));
-    }
-
-    const fileInfo = [result.name, formatSize(result.size)].filter(Boolean).join(" · ");
-    card.append(element("div", "", `${t("verifyFileLabel")} ${fileInfo}`));
-
-    const head = element("div", "dl-row");
-    head.append(element("span", "hash-label", t("verifyYourHash")));
-    const button = element("button", "copy-btn", t("copy"));
-    button.type = "button";
-    button.setAttribute("aria-label", t("copyAria"));
-    button.addEventListener("click", () => copyHash(button, result.hash));
-    head.append(button);
-    card.append(head, element("div", "hash", result.hash));
-}
-
-function setupVerify() {
-    const zone = document.getElementById("dropzone");
-    const input = document.getElementById("verifyInput");
-
-    input.addEventListener("change", () => {
-        const file = input.files && input.files[0];
-        input.value = "";
-        handleVerifyFile(file);
-    });
-
-    ["dragenter", "dragover"].forEach(type => {
-        zone.addEventListener(type, event => {
-            event.preventDefault();
-            zone.classList.add("dragover");
-        });
-    });
-    ["dragleave", "drop"].forEach(type => {
-        zone.addEventListener(type, event => {
-            event.preventDefault();
-            zone.classList.remove("dragover");
-        });
-    });
-    zone.addEventListener("drop", event => {
-        const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
-        handleVerifyFile(file);
-    });
-}
-
-function setupBackToTop() {
-    const button = document.getElementById("toTop");
-    let ticking = false;
-
-    const update = () => {
-        button.classList.toggle("visible", window.scrollY > 600);
-        ticking = false;
-    };
-
-    window.addEventListener("scroll", () => {
-        if (!ticking) {
-            ticking = true;
-            requestAnimationFrame(update);
-        }
-    }, { passive: true });
-
-    button.addEventListener("click", () => {
-        window.scrollTo({ top: 0 });
-        const brand = document.querySelector(".brand");
-        if (brand) brand.focus({ preventScroll: true });
-    });
-
-    update();
-}
-
-function setupRiskModal() {
-    const modal = document.getElementById("riskModal");
-    const accept = document.getElementById("riskAccept");
-    const cancel = document.getElementById("riskCancel");
-    let pendingUrl = null;
-    let lastFocus = null;
-
-    function open(url) {
-        pendingUrl = url;
-        lastFocus = document.activeElement;
-        modal.hidden = false;
-        document.body.style.overflow = "hidden";
-        cancel.focus();
-    }
-
-    function close() {
-        modal.hidden = true;
-        document.body.style.overflow = "";
-        pendingUrl = null;
-        if (lastFocus && lastFocus.focus) lastFocus.focus();
-    }
-
-    ["downloadMain", "downloadNeon"].forEach(id => {
-        document.getElementById(id).addEventListener("click", event => {
-            event.preventDefault();
-            const url = event.currentTarget.href;
-            if (url) open(url);
-        });
-    });
-
-    accept.addEventListener("click", () => {
-        const url = pendingUrl;
-        close();
-        if (!url) return;
-        const link = document.createElement("a");
-        link.href = url;
-        link.target = "_blank";
-        link.rel = "noopener";
-        document.body.append(link);
-        link.click();
-        link.remove();
-    });
-
-    cancel.addEventListener("click", close);
-    modal.addEventListener("click", event => {
-        if (event.target === modal) close();
-    });
-
-    document.addEventListener("keydown", event => {
-        if (modal.hidden) return;
-        if (event.key === "Escape") {
-            close();
-            return;
-        }
-        if (event.key === "Tab") {
-            event.preventDefault();
-            const items = [cancel, accept];
-            const index = items.indexOf(document.activeElement);
-            const next = event.shiftKey
-                ? (index <= 0 ? items.length - 1 : index - 1)
-                : (index === items.length - 1 ? 0 : index + 1);
-            items[next].focus();
-        }
-    });
-}
-
-renderAll();
-setupRiskModal();
-setupVerify();
-setupBackToTop();
-setInterval(renderOffsetRelative, 60 * 1000);
+/* =========================================================
+   Başlat
+   ========================================================= */
+applyTheme(document.documentElement.getAttribute("data-theme") || "dark", false);
+wireStatic();
+renderFeatures();
+renderFaq();
+renderBadges();
+syncSnowBtn();
+resizeFx();
+requestAnimationFrame(frame);
+route();
 setupReveal();
-setupMenuSpy();
-loadRepoData();
+onScroll();
+loadGithub();
+setInterval(loadGithub, CONFIG.REFRESH_MS);
+setInterval(tickRel, 30 * 1000);
+
+(function preload() {
+    const minWait = new Promise(r => setTimeout(r, CONFIG.PRELOADER_MS));
+    const loaded = new Promise(r => { if (document.readyState === "complete") r(); else window.addEventListener("load", r, { once: true }); });
+    const failsafe = new Promise(r => setTimeout(r, 4500));
+    Promise.race([Promise.all([minWait, loaded]), failsafe]).then(hidePreloader);
+})();
 </script>
 </body>
 </html>
