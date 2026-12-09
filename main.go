@@ -200,6 +200,7 @@ var (
 	flashTrackStart            time.Time
 	flashTrackTotal            float32
 	lastFlashRaw               float32
+	overlayHidden              bool
 )
 
 const (
@@ -715,6 +716,10 @@ func drawNewYearSnow(hdc win.HDC, screenW, screenH int32) {
 		fillRectProc.Call(uintptr(hdc), uintptr(unsafe.Pointer(&rect)), brush)
 	}
 	deleteObject.Call(brush)
+}
+
+func toggleOverlayVisibility() {
+	overlayHidden = !overlayHidden
 }
 
 func getStatusLabel(active bool) string {
@@ -2017,7 +2022,7 @@ func drawFlashBar(hdc win.HDC, x, y, width int32, flashSec float32) {
 	}
 }
 
-func drawOffscreenArrow(hdc win.HDC, screenW, screenH, targetX, targetY float32, color win.COLORREF) {
+func drawOffscreenArrow(hdc win.HDC, screenW, screenH, targetX, targetY, distance float32, color win.COLORREF) {
 	cx := screenW * 0.5
 	cy := screenH * 0.5
 	dx := targetX - cx
@@ -2048,6 +2053,14 @@ func drawOffscreenArrow(hdc win.HDC, screenW, screenH, targetX, targetY float32,
 
 	selectObject.Call(uintptr(hdc), oldPen)
 	deleteObject.Call(pen)
+
+	if distanceRendering && distance >= 0 {
+		distText := fmt.Sprintf("%.0fm", distance)
+		textX := int32(float64(tipX) - math.Cos(angle)*22)
+		textY := int32(float64(tipY) - math.Sin(angle)*22 - 7)
+		setTextColor.Call(uintptr(hdc), uintptr(color))
+		drawUTF16Text(hdc, textX, textY, distText)
+	}
 }
 
 func drawSpectatorList(hdc win.HDC, spectators []string) {
@@ -2555,10 +2568,12 @@ func main() {
 		curW, _, _ := getSystemMetrics.Call(0)
 		curH, _, _ := getSystemMetrics.Call(1)
 		if curW > 0 && curH > 0 && (curW != screenWidth || curH != screenHeight) {
+			snowflakes = nil
 			screenWidth = curW
 			screenHeight = curH
 			cachedScreenWidth = float32(screenWidth)
 			cachedScreenHeight = float32(screenHeight)
+			rectFull = win.RECT{Left: 0, Top: 0, Right: int32(screenWidth), Bottom: int32(screenHeight)}
 
 			newBitmap := win.CreateCompatibleBitmap(hdc, int32(screenWidth), int32(screenHeight))
 			if newBitmap != 0 {
@@ -2592,6 +2607,17 @@ func main() {
 		selectObject.Call(uintptr(memhdc), bgBrush)
 		selectObject.Call(uintptr(memhdc), font)
 		fillRectProc.Call(uintptr(memhdc), uintptr(unsafe.Pointer(&rectFull)), bgBrush)
+
+		if overlayHidden {
+			win.BitBlt(hdc, 0, 0, int32(screenWidth), int32(screenHeight), win.HDC(memhdc), 0, 0, win.SRCCOPY)
+			gdiFlush.Call()
+			elapsed := time.Since(frameStart)
+			if elapsed < targetFrame {
+				time.Sleep(targetFrame - elapsed)
+			}
+			continue
+		}
+		
 		drawNewYearSnow(win.HDC(memhdc), int32(screenWidth), int32(screenHeight))
 
 		activeThemePen := themePens[skeletonColorIndex]
@@ -2604,7 +2630,13 @@ func main() {
 			}
 			if entity.Offscreen {
 				if arrowRendering {
-					drawOffscreenArrow(win.HDC(memhdc), cachedScreenWidth, cachedScreenHeight, entity.OffscreenPos.X, entity.OffscreenPos.Y, win.RGB(255, 80, 80))
+					arrowColor := win.RGB(255, 80, 80)
+					if entity.Distance < 10 {
+						arrowColor = win.RGB(255, 45, 45)
+					} else if entity.Distance > 25 {
+						arrowColor = win.RGB(255, 165, 60)
+					}
+					drawOffscreenArrow(win.HDC(memhdc), cachedScreenWidth, cachedScreenHeight, entity.OffscreenPos.X, entity.OffscreenPos.Y, entity.Distance, arrowColor)
 				}
 				continue
 			}
