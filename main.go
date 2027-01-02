@@ -109,6 +109,7 @@ type Offset struct {
 	M_pBulletServices      uintptr `json:"m_pBulletServices"`
 	M_totalHitsOnServer    uintptr `json:"m_totalHitsOnServer"`
 	M_flC4Blow             uintptr `json:"m_flC4Blow"`
+	M_curtime              uintptr `json:"m_curtime"`
 	M_pObserverServices    uintptr `json:"m_pObserverServices"`
 	M_hObserverTarget      uintptr `json:"m_hObserverTarget"`
 	M_flFlashDuration      uintptr `json:"m_flFlashDuration"`
@@ -134,26 +135,16 @@ type Config struct {
 	AntiOBS             bool   `json:"antiOBS"`
 	SkeletonColorIndex  int    `json:"skeletonColorIndex"`
 	MenuLang            string `json:"menuLang"`
-	NewYearTheme        bool `json:"newYearTheme"`
-}
-
-type snowflake struct {
-	x     float32
-	y     float32
-	speed float32
-	drift float32
-	size  int32
 }
 
 var (
 	menuLang                   string = "tr"
-	newYearTheme               bool
-	snowflakes                 []snowflake
 	colorNamesTR               = []string{"MAVİ", "YEŞİL", "KIRMIZI", "SARI", "MOR", "TURKUAZ", "BEYAZ"}
 	colorNamesEN               = []string{"BLUE", "GREEN", "RED", "YELLOW", "PURPLE", "CYAN", "WHITE"}
 	cachedScreenWidth          float32
 	cachedScreenHeight         float32
 	wasFocused                 bool
+	keyStates                  = make(map[int]bool)
 	user32                     = windows.NewLazySystemDLL("user32.dll")
 	getForegroundWindow        = user32.NewProc("GetForegroundWindow")
 	gdi32                      = windows.NewLazySystemDLL("gdi32.dll")
@@ -256,9 +247,6 @@ var (
 	lastHits      int32 = -1
 	lastHitTime   time.Time
 	cachedHitPath string
-
-	lastPlantedC4 uintptr
-	bombPlantTime time.Time
 )
 
 const (
@@ -611,7 +599,6 @@ func resetToDefault(persist bool) {
 	spectatorListRendering = true
 	arrowRendering= true
 	antiOBS = true
-	newYearTheme = false
 	skeletonColorIndex = 0
 	if len(themePens) > 0 {
 		skeletonColor = themePens[0]
@@ -641,81 +628,6 @@ func getCurrentColorName() string {
 		return list[0]
 	}
 	return list[skeletonColorIndex]
-}
-
-func getMenuAccentColor() win.COLORREF {
-	if newYearTheme {
-		return win.RGB(225, 45, 55)
-	}
-	return win.RGB(0, 180, 255)
-}
-
-func getMenuBorderColor() win.COLORREF {
-	if newYearTheme {
-		return win.RGB(45, 195, 105)
-	}
-	return win.RGB(70, 75, 90)
-}
-
-func getMenuTitleText(isEN bool) string {
-	if newYearTheme {
-		if isEN {
-			return "MESNEVI EXTERNAL | 2027"
-		}
-		return "MESNEVI EXTERNAL | 2027 YILBASI"
-	}
-	return "MESNEVI EXTERNAL"
-}
-
-func getThemeLabel(isEN bool) string {
-	if newYearTheme {
-		if isEN {
-			return "2027 NY"
-		}
-		return "2027 YILBASI"
-	}
-	return "NORMAL"
-}
-
-func drawNewYearSnow(hdc win.HDC, screenW, screenH int32) {
-	if !newYearTheme || screenW <= 0 || screenH <= 0 {
-		return
-	}
-	if len(snowflakes) == 0 {
-		snowflakes = make([]snowflake, 28)
-		for i := range snowflakes {
-			snowflakes[i] = snowflake{
-				x:     float32((i * 73) % int(screenW)),
-				y:     float32((i * 59) % int(screenH)),
-				speed: float32(1.2 + float64(i%4)*0.45),
-				drift: float32(float64((i%5)-2) * 0.35),
-				size:  int32(2 + (i % 2)),
-			}
-		}
-	}
-	brush, _, _ := createSolidBrush.Call(uintptr(win.RGB(245, 248, 255)))
-	fillRectProc := user32.NewProc("FillRect")
-	for i := range snowflakes {
-		snowflakes[i].y += snowflakes[i].speed
-		snowflakes[i].x += snowflakes[i].drift
-		if snowflakes[i].y > float32(screenH) {
-			snowflakes[i].y = -5
-			snowflakes[i].x = float32((i * 97 + int(snowflakes[i].y)) % int(screenW))
-		}
-		if snowflakes[i].x < 0 {
-			snowflakes[i].x = float32(screenW)
-		} else if snowflakes[i].x > float32(screenW) {
-			snowflakes[i].x = 0
-		}
-		rect := win.RECT{
-			Left:   int32(snowflakes[i].x),
-			Top:    int32(snowflakes[i].y),
-			Right:  int32(snowflakes[i].x) + snowflakes[i].size,
-			Bottom: int32(snowflakes[i].y) + snowflakes[i].size,
-		}
-		fillRectProc.Call(uintptr(hdc), uintptr(unsafe.Pointer(&rect)), brush)
-	}
-	deleteObject.Call(brush)
 }
 
 func toggleOverlayVisibility() {
@@ -941,7 +853,7 @@ func getEntitiesInfo(procHandle windows.Handle, clientDll uintptr, screenWidth u
 		listEntry              uintptr
 		gameScene              uintptr
 		entityController       uintptr
-		entityControllerPawn   uintptr
+		entityControllerPawn   uint32
 		entityPawn             uintptr
 		entityNameAddress      uintptr
 		entityBoneArray        uintptr
@@ -1037,19 +949,16 @@ func getEntitiesInfo(procHandle windows.Handle, clientDll uintptr, screenWidth u
 		}
 
 		err = read(procHandle, entityController+offsets.M_hPlayerPawn, &entityControllerPawn)
-		if err != nil || entityControllerPawn == 0 {
+		if err != nil || entityControllerPawn == 0 || entityControllerPawn == 0xFFFFFFFF {
 			continue
 		}
 
-		err = read(procHandle, entityList+uintptr(0x8*((entityControllerPawn&0x7FFF)>>9)+16), &listEntry)
+		err = read(procHandle, entityList+uintptr(0x8*((uintptr(entityControllerPawn)&0x7FFF)>>9)+16), &listEntry)
 		if err != nil || !isValidPtr(listEntry) {
 			continue
 		}
 
 		err = read(procHandle, listEntry+uintptr(112)*uintptr(entityControllerPawn&0x1FF), &entityPawn)
-		if err != nil || !isValidPtr(entityPawn) {
-			continue
-		}
 
 		if entityPawn == localPlayerP {
 			continue
@@ -1200,7 +1109,6 @@ func drawBombTimer(hdc win.HDC, procHandle windows.Handle, clientDll uintptr, sc
 	var plantedC4 uintptr
 	err := read(procHandle, clientDll+offsets.DwPlantedC4, &plantedC4)
 	if err != nil || !isValidPtr(plantedC4) {
-		lastPlantedC4 = 0
 		return
 	}
 
@@ -1210,13 +1118,17 @@ func drawBombTimer(hdc win.HDC, procHandle windows.Handle, clientDll uintptr, sc
 		return
 	}
 
-	if plantedC4 != lastPlantedC4 {
-		lastPlantedC4 = plantedC4
-		bombPlantTime = time.Now()
+	var globalVars uintptr
+	if err := read(procHandle, clientDll+offsets.DwGlobalVars, &globalVars); err != nil || !isValidPtr(globalVars) {
+		return
 	}
 
-	elapsed := time.Since(bombPlantTime).Seconds()
-	timeLeft := 40.0 - float32(elapsed)
+	var curTime float32
+	if err := read(procHandle, globalVars+offsets.M_curtime, &curTime); err != nil || curTime <= 0 {
+		return
+	}
+
+	timeLeft := c4Blow - curTime
 	if timeLeft < 0 {
 		timeLeft = 0
 	}
@@ -1583,7 +1495,6 @@ func drawInGameMenu(hdc win.HDC) {
 
 			{"--- SYSTEM & CONTROLS ---", "", false, true, ""},
 			{"[HOME] Menu Language", "[ EN ]", true, false, "lang"},
-			{"[ENTER] Theme", getThemeLabel(isEN), newYearTheme, false, "theme"},
 			{"[PGDN] Anti-OBS", getStatusLabel(antiOBS), antiOBS, false, "toggle"},
 			{"[PGUP] Reset Default", "[ RESET ]", true, false, "reset"},
 			{"[F11] Save Config", "[ SAVE ]", true, false, "save"},
@@ -1611,7 +1522,6 @@ func drawInGameMenu(hdc win.HDC) {
 
 			{"--- SİSTEM & KONTROL ---", "", false, true, ""},
 			{"[HOME] Menü Dili", "[ TR ]", true, false, "lang"},
-			{"[ENTER] Tema", getThemeLabel(isEN), newYearTheme, false, "theme"},
 			{"[PGDN] Anti-OBS", getStatusLabel(antiOBS), antiOBS, false, "toggle"},
 			{"[PGUP] Varsayılana Dön", "[ SIFIRLA ]", true, false, "reset"},
 			{"[F11] Config Kaydet", "[ KAYDET ]", true, false, "save"},
@@ -1635,13 +1545,6 @@ func drawInGameMenu(hdc win.HDC) {
 	headerBgColor := uintptr(0x16120f)
 	sepColor := uintptr(win.RGB(40, 48, 64))
 	subAccentColor := uintptr(win.RGB(0, 200, 255))
-
-	if newYearTheme {
-		menuBgColor = uintptr(win.RGB(14, 22, 18))
-		headerBgColor = uintptr(win.RGB(38, 16, 20))
-		sepColor = uintptr(win.RGB(65, 175, 105))
-		subAccentColor = uintptr(win.RGB(255, 75, 85))
-	}
 
 	menuBrush, _, _ := createSolidBrush.Call(menuBgColor)
 	nullPen, _, _ := createPen.Call(win.PS_NULL, 0, 0)
@@ -1697,9 +1600,6 @@ func drawInGameMenu(hdc win.HDC) {
 
 	setTextColor.Call(uintptr(hdc), subAccentColor)
 	brandSub := "_EXTERNAL"
-	if newYearTheme {
-		brandSub = "_EXTERNAL '27"
-	}
 	subX := titleX + textSize.cx
 	drawUTF16Text(hdc, subX, titleY, brandSub)
 
@@ -1722,9 +1622,6 @@ func drawInGameMenu(hdc win.HDC) {
 	for _, item := range items {
 		if item.isHeader {
 			headerColor := uintptr(win.RGB(140, 150, 170))
-			if newYearTheme {
-				headerColor = uintptr(win.RGB(115, 215, 145))
-			}
 			setTextColor.Call(uintptr(hdc), headerColor)
 			drawUTF16Text(hdc, headerX, startY, item.label)
 			startY += 22
@@ -1760,11 +1657,7 @@ func drawInGameMenu(hdc win.HDC) {
 		case "save", "lang":
 			setTextColor.Call(uintptr(hdc), uintptr(win.RGB(0, 200, 255)))
 		case "theme":
-			if newYearTheme {
-				setTextColor.Call(uintptr(hdc), uintptr(win.RGB(255, 210, 75)))
-			} else {
-				setTextColor.Call(uintptr(hdc), uintptr(win.RGB(150, 160, 180)))
-			}
+			setTextColor.Call(uintptr(hdc), uintptr(win.RGB(150, 160, 180)))
 		case "reset":
 			setTextColor.Call(uintptr(hdc), uintptr(win.RGB(255, 190, 0)))
 		case "panic":
@@ -2224,7 +2117,10 @@ func initWindow(screenWidth uintptr, screenHeight uintptr) win.HWND {
 
 func isKeyPressed(vKey int) bool {
 	ret, _, _ := GetAsyncKeyState.Call(uintptr(vKey))
-	return (ret & 0x8000) != 0
+	down := (ret & 0x8000) != 0
+	was := keyStates[vKey]
+	keyStates[vKey] = down
+	return down && !was
 }
 
 func isKeyDown(vKey int) bool {
@@ -2265,10 +2161,6 @@ func listenHotkeys() {
 		if isKeyPressed(0x76) {
 			distanceRendering = !distanceRendering
 			playBeep(distanceRendering)
-		}
-		if isKeyPressed(0x0D) {
-			toggleNewYearTheme()
-			playBeep(newYearTheme)
 		}
 		if isKeyPressed(0x77) {
 			skeletonColorIndex = (skeletonColorIndex + 1) % len(themePens)
@@ -2568,7 +2460,6 @@ func main() {
 		curW, _, _ := getSystemMetrics.Call(0)
 		curH, _, _ := getSystemMetrics.Call(1)
 		if curW > 0 && curH > 0 && (curW != screenWidth || curH != screenHeight) {
-			snowflakes = nil
 			screenWidth = curW
 			screenHeight = curH
 			cachedScreenWidth = float32(screenWidth)
@@ -2617,8 +2508,6 @@ func main() {
 			}
 			continue
 		}
-		
-		drawNewYearSnow(win.HDC(memhdc), int32(screenWidth), int32(screenHeight))
 
 		activeThemePen := themePens[skeletonColorIndex]
 		skeletonColor = activeThemePen
@@ -2693,11 +2582,6 @@ func printSpinnerLine(trBase, enBase string, step int, width int) {
 		msg += strings.Repeat(" ", width-len(msg))
 	}
 	fmt.Print("\r" + msg)
-}
-
-func toggleNewYearTheme() {
-	newYearTheme = !newYearTheme
-	saveConfig()
 }
 
 func clearSpinnerLine(width int) {
