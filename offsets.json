@@ -18,6 +18,7 @@
     "m_pBulletServices": 5488,
     "m_totalHitsOnServer": 72,
     "m_flC4Blow": 4792,
+    "m_curtime": 0,
     "m_pObserverServices": 4872,
     "m_hObserverTarget": 76,
     "m_hPawn": 1724,
